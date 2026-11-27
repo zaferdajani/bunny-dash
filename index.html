@@ -53,7 +53,7 @@
     border:.8vmin solid #fff;background:#334;box-shadow:0 1vmin 3vmin rgba(0,0,0,.25)}
   #pip video,#pip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
   #pipDot{position:absolute;left:1vmin;top:1vmin;width:3vmin;height:3vmin;border-radius:50%;background:#bbb;z-index:2;border:.4vmin solid #fff}
-  #pip.calibview{left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:auto;height:72vh;z-index:12}
+  #pip.calibview{left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:auto!important;height:72vh;max-width:94vw;z-index:12}
   #calibText{position:fixed;left:50%;top:max(2vmin,env(safe-area-inset-top));transform:translateX(-50%);z-index:13;background:#fff;border-radius:4vmin;padding:1vmin 4vmin;
     font-size:5.5vmin;font-weight:800;white-space:nowrap;box-shadow:0 1vmin 0 rgba(0,0,0,.08)}
   #calibCount{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:13;font-size:30vmin;font-weight:900;color:#fff;-webkit-text-stroke:1.5vmin #ff6fa0;paint-order:stroke fill}
@@ -147,6 +147,8 @@
   <div class="row"><label id="pMoves">Moves</label><span class="tog"><button class="pb" data-k="mJump">⬆ jump</button><button class="pb" data-k="mDuck">⬇ duck</button><button class="pb" data-k="mSide">⬅➡ sides</button></span></div>
   <div class="row"><label id="pSens">Body sensitivity</label><span class="grp" data-k="sens"><button class="pb" data-v="low">low</button><button class="pb" data-v="normal">normal</button><button class="pb" data-v="high">high</button></span></div>
   <div class="row"><label id="pHelp">Helpers</label><span class="tog"><button class="pb" data-k="assist">✨ easy timing</button><button class="pb" data-k="voice">🗣️ spoken cues</button><button class="pb" data-k="music">🎵 music</button></span></div>
+  <div class="row"><label id="pLens">Which camera</label><span class="grp" data-k="cam"><button class="pb" data-v="wide">🔭 back wide 0.5x</button><button class="pb" data-v="back">📷 back normal</button><button class="pb" data-v="front">🤳 front</button></span></div>
+  <div class="row" id="camInfo" style="color:#7a7a94;font-weight:700;font-size:2.6vmin"></div>
   <div class="row"><label id="pCam">Camera</label><span class="tog"><button class="pb" data-k="pip">📷 small picture</button><button class="pb" data-k="skel">🦴 skeleton</button><button class="pb" data-k="flip">⇄ flip left/right</button></span></div>
   <div class="row"><label id="pLang">Language</label><span class="grp" data-k="lang"><button class="pb" data-v="en">English</button><button class="pb" data-v="ar">العربية</button></span></div>
   <div class="row"><button class="pb" id="pRecal">🎯 stand in the box again</button><button class="pb" id="pHome">🏠 start screen</button><button class="pb on" id="pClose">✓ close</button></div>
@@ -159,24 +161,36 @@
 // Body-move classifier. Input: MediaPipe pose landmarks (33 points, x/y in 0..1 of the RAW camera image,
 // i.e. NOT mirrored). Output events: {type:'jump'} | {type:'duck', on:bool} | {type:'lane', lane:-1|0|1}.
 // Lane -1 = the child's own LEFT (= left on the TV, because the child faces the TV and sees the bunny from behind).
-// Selfie camera: the child's left appears on the RIGHT of the raw image (x grows), so lane = -sign(dx).
+// Camera geometry: browsers hand us the camera picture UN-mirrored for every lens (the selfie "mirror" look is only CSS).
+// Front camera on a phone screen-toward-child, or BACK camera on a phone screen-toward-grown-up: either way the lens LOOKS
+// AT the child, so the child's own left appears on the RIGHT of the raw image (x grows) for both, and lane = -sign(dx).
+// (Only a camera filming the child from BEHIND would swap this; the ⇄ flip setting covers any odd device.)
+// Tuned for a small, far body (ultra-wide back camera, 2–3 m): lower visibility thresholds, tiny-torso floor,
+// and a full-body bounding box from every visible point.
 function createMoveClassifier(opts){
-  const o = Object.assign({sensitivity:'normal', flip:false}, opts || {});
+  const o = Object.assign({sensitivity:'normal', flip:false, minVis:0.35, footVis:0.3}, opts || {});
   const SENS = {low:1.35, normal:1, high:0.72};
   const st = {base:null, calib:[], state:'idle', zone:0, cand:0, candN:0, duckN:0, upN:0,
               lastJump:-1e9, airEnd:-1e9, hist:[], lastSeen:-1e9, last:null};
   const k = () => SENS[o.sensitivity] || 1;
   function feat(lm){
     if (!lm || lm.length < 29) return null;
-    const v = i => lm[i] && (lm[i].visibility ?? 1) > 0.5;
+    const vis = i => lm[i] ? (lm[i].visibility ?? 1) : 0;
+    const v = i => vis(i) > o.minVis;
     if (!(v(11) && v(12) && v(23) && v(24))) return null;
     const sh = (lm[11].y + lm[12].y) / 2, hip = (lm[23].y + lm[24].y) / 2;
     const cx = (lm[11].x + lm[12].x + lm[23].x + lm[24].x) / 4;
     const torso = Math.abs(hip - sh);
-    if (torso < 0.03) return null;
-    const feet = v(27) && v(28) && Math.max(lm[27].y, lm[28].y) < 0.99;
-    const head = v(0) && lm[0].y > 0.01;
-    return {sh, hip, cx, torso, full: feet && head};
+    if (torso < 0.02) return null;                         // far child on the ultra-wide lens can be ~0.05 tall
+    const fv = i => vis(i) > o.footVis;
+    const footY = [27, 28, 29, 30, 31, 32].filter(fv).map(i => lm[i].y);
+    const feet = (fv(27) || fv(28)) && footY.length >= 2 && Math.max(...footY) < 0.99;
+    const head = [0, 1, 4, 7, 8].some(i => fv(i) && lm[i].y > 0.01);
+    // full-body bounding box from every visible point
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0, n = 0;
+    for (let i = 0; i < lm.length; i++){ const q = lm[i]; if (!q || vis(i) <= o.footVis) continue; n++;
+      if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
+    return {sh, hip, cx, torso, full: feet && head, box:{x0, y0, x1, y1, n}};
   }
   // ---- calibration ----
   function addCalibFrame(lm, t){
@@ -191,7 +205,7 @@ function createMoveClassifier(opts){
     const s = st.calib;
     if (s.length < 8) return false;
     const avg = key => s.reduce((a, b) => a + b[key], 0) / s.length;
-    const torso = Math.max(avg('torso'), 0.04);
+    const torso = Math.max(avg('torso'), 0.025);
     const ys = s.map(q => q.hip), spread = Math.max(...ys) - Math.min(...ys);
     if (spread > 0.3 * torso) return false;               // was moving: try again
     st.base = {sh:avg('sh'), hip:avg('hip'), cx:avg('cx'), torso};
@@ -263,6 +277,7 @@ function createMoveClassifier(opts){
     get zone(){ return st.zone; },
     get state(){ return st.state; },
     get debug(){ return st.last; },
+    get opts(){ return o; },
     zoneEdges(){ // raw-image x where the left/right zones start (for the picture-in-picture guide)
       if (!st.base) return null; const e = 0.6 * k() * st.base.torso;
       return {center:st.base.cx, a:st.base.cx - e, b:st.base.cx + e};
@@ -281,20 +296,20 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // ---------------- settings ----------------
-const DEF = {speed:'slow', sens:'normal', mJump:true, mDuck:true, mSide:true, assist:true, voice:true, music:true, sound:true, pip:true, skel:true, flip:false, lang:'en'};
+const DEF = {speed:'slow', sens:'normal', mJump:true, mDuck:true, mSide:true, assist:true, voice:true, music:true, sound:true, pip:true, skel:true, flip:false, cam:'wide', lang:'en'};
 const SET = Object.assign({}, DEF, JSON.parse(localStorage.getItem('bd_settings') || '{}'));
 if (qs.get('lang')) SET.lang = qs.get('lang');
 const save = () => localStorage.setItem('bd_settings', JSON.stringify(SET));
 
 const TXT = {
-  en:{title:'Bunny Dash', s1:'Mirror the phone to the TV', s2:'Stand the phone sideways by the TV, facing him', s3:'Step back until the whole body is in the box',
+  en:{title:'Bunny Dash', s1:'Mirror the phone to the TV', s2:'Stand the phone sideways by the TV, facing him', s2back:'Put the phone 2–3 m away facing Minu, screen toward you, and mirror it to the TV.', s3:'Step back until the whole body is in the box',
       body:'PLAY WITH MY BODY', touch:'TOUCH', note:'Grown-up: the camera picture stays on this phone. Nothing is uploaded. Hold ⚙️ for settings.',
       JUMP:'JUMP', DUCK:'DUCK', LEFT:'LEFT', RIGHT:'RIGHT', GO:'GO!', great:'GREAT!', oops:'OOPS!', yay:'YAY!',
       box:'Stand in the box', feet:'Step back – show your feet', still:'Stand still…', center:'Move to the middle', loading:'Starting the camera…',
       cant:"I can't see you. Try again?", camFail:"The camera didn't start. Let's play with touch!", comeBack:'Come back in the box!',
       retry:'TRY AGAIN', rotate:'Turn the phone sideways', touchHint:'👆 tap = jump · swipe ⬅ ➡ ⬇',
       say:{JUMP:'Jump!', DUCK:'Duck!', LEFT:'Go left!', RIGHT:'Go right!', GO:'Go!', ready:'Stand in the box', still:'Stand still', great:'Great!'}},
-  ar:{title:'الأرنب السريع', s1:'اعرض شاشة الهاتف على التلفاز', s2:'ضع الهاتف بالعرض بجانب التلفاز مواجهاً له', s3:'ارجع للخلف حتى يظهر الجسم كله في المربع',
+  ar:{title:'الأرنب السريع', s1:'اعرض شاشة الهاتف على التلفاز', s2:'ضع الهاتف بالعرض بجانب التلفاز مواجهاً له', s2back:'ضع الهاتف على بُعد ٢–٣ م مواجهاً لمينو، والشاشة نحوك، واعرضها على التلفاز.', s3:'ارجع للخلف حتى يظهر الجسم كله في المربع',
       body:'العب بجسمي', touch:'لمس', note:'للأهل: صورة الكاميرا تبقى على هذا الهاتف ولا يُرفع شيء. اضغط مطوّلاً على ⚙️ للإعدادات.',
       JUMP:'اقفز', DUCK:'انزل', LEFT:'يسار', RIGHT:'يمين', GO:'!يلّا', great:'!رائع', oops:'!أوبس', yay:'!ياي',
       box:'قف داخل المربع', feet:'ارجع للخلف – أرني قدميك', still:'…اثبت', center:'تحرّك إلى الوسط', loading:'…نشغّل الكاميرا',
@@ -306,6 +321,7 @@ const T = () => TXT[SET.lang] || TXT.en;
 function applyLang(){
   const t = T();
   $('title').textContent = t.title; ['s1','s2','s3'].forEach(k => $(k).textContent = t[k]);
+  if (SET.cam !== 'front') $('s2').textContent = t.s2back;
   $('lBody').textContent = t.body; $('lTouch').textContent = t.touch; $('lUseTouch').textContent = t.touch; $('lRetry').textContent = t.retry;
   $('note').textContent = t.note; $('rotText').textContent = t.rotate; $('pauseText').textContent = t.comeBack; $('touchHint').textContent = t.touchHint;
   $('btnLang').textContent = SET.lang === 'en' ? 'ع' : 'EN';
@@ -858,33 +874,106 @@ async function startBody(){
   audio(); show('setup', false); calibUi(true); $('calibText').textContent = T().loading; $('calibCount').textContent = '';
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
-    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:640}, height:{ideal:480}}, audio:false});
-    video.srcObject = stream; await video.play().catch(() => {});
-    if (!landmarker){
-      const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
-      const files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-      const opts = d => ({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate:d},
-        runningMode:'VIDEO', numPoses:1, minPoseDetectionConfidence:.5, minPosePresenceConfidence:.5, minTrackingConfidence:.5});
-      try { landmarker = await vision.PoseLandmarker.createFromOptions(files, opts('GPU')); }
-      catch (e){ landmarker = await vision.PoseLandmarker.createFromOptions(files, opts('CPU')); }
-    }
+    await openCamera();
+    if (!landmarker) await loadPose(SET.cam === 'front' ? 'lite' : 'full');
     G.input = 'body'; poseOn = true; poseLoop(); beginCalib();
   } catch (err){
     console.warn('camera/pose unavailable', err); stopCamera(); calibUi(false);
     startGame('touch'); banner(T().camFail, 3.5, '#ff6fa0');
   }
 }
-function stopCamera(){ poseOn = false; clearTimeout(poseTimer); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; CAL.active = false; show('pip', false); }
+function stopCamera(){ poseOn = false; clearTimeout(poseTimer); stopStream(); CAL.active = false; show('pip', false); }
+function stopStream(){ if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+
+// ---- which lens: back ultra-wide (0.5x) by default, back normal, or front ----
+const CAM = {label:'', w:0, h:0, zoom:null, zoomMin:null, facing:'', how:''};
+const RES = {width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30}};   // 720p: plenty for the pose model (it looks at 256 px), keeps it fast
+// Pick the widest back lens from the device list (labels exist only after camera permission).
+// iPhone Safari names: "Back Ultra Wide Camera", "Back Dual Wide Camera", "Back Triple Camera", "Back Camera", "Front Camera".
+function pickWideCamera(devs){
+  const back = devs.filter(d => d.kind === 'videoinput' && !/front|user|facetime/i.test(d.label));
+  return back.find(d => /ultra/i.test(d.label)) || back.find(d => /dual wide|triple/i.test(d.label)) || null;
+}
+async function gum(video){ return navigator.mediaDevices.getUserMedia({video, audio:false}); }
+async function openCamera(){
+  stopStream();
+  const want = SET.cam;
+  const facing = want === 'front' ? 'user' : 'environment';
+  try { stream = await gum(Object.assign({facingMode:{ideal:facing}}, RES)); }
+  catch (e){ stream = await gum(Object.assign({facingMode:facing}, {width:{ideal:1280}, height:{ideal:720}})); }
+  CAM.how = facing;
+  if (want === 'wide' && navigator.mediaDevices.enumerateDevices){
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      const pick = pickWideCamera(devs), cur = stream.getVideoTracks()[0].getSettings().deviceId;
+      if (pick && pick.deviceId && pick.deviceId !== cur){
+        stopStream();
+        try { stream = await gum(Object.assign({deviceId:{exact:pick.deviceId}}, RES)); CAM.how = 'lens: ' + pick.label; }
+        catch (e){ stream = await gum(Object.assign({facingMode:{ideal:facing}}, RES)); CAM.how = facing + ' (ultra-wide refused)'; }
+      } else if (pick) CAM.how = 'lens: ' + pick.label;
+    } catch (e){ console.warn('device list failed', e); }
+  }
+  const tr = stream.getVideoTracks()[0];
+  // zoom all the way out where the browser lets us (0.5x on lenses that report it)
+  CAM.zoom = CAM.zoomMin = null;
+  try {
+    const caps = tr.getCapabilities ? tr.getCapabilities() : {};
+    if (caps.zoom && want !== 'front'){
+      CAM.zoomMin = caps.zoom.min;
+      const z = want === 'wide' ? caps.zoom.min : Math.max(caps.zoom.min, Math.min(1, caps.zoom.max));
+      await tr.applyConstraints({advanced:[{zoom:z}]});
+    }
+  } catch (e){ console.warn('zoom not applied', e); }
+  const st = tr.getSettings ? tr.getSettings() : {};
+  CAM.label = tr.label || ''; CAM.facing = st.facingMode || facing; if (st.zoom != null) CAM.zoom = st.zoom;
+  video.srcObject = stream; await video.play().catch(() => {});
+  await new Promise(r => { if (video.videoWidth) r(); else { video.onloadedmetadata = r; setTimeout(r, 1500); } });
+  CAM.w = video.videoWidth || st.width || 0; CAM.h = video.videoHeight || st.height || 0;
+  fitPip();
+}
+// PiP + skeleton use the real picture shape (16:9 on the wide lens) so nothing is cropped away
+function fitPip(){
+  const ar = CAM.w && CAM.h ? CAM.w / CAM.h : 4 / 3;
+  $('pip').style.aspectRatio = ar.toFixed(4);
+  $('pip').style.width = ar > 1.5 ? '30vw' : '';
+}
+let poseModel = '', visionMod = null, visionFiles = null, poseMs = [];
+async function loadPose(kind){
+  if (!visionMod){
+    visionMod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    visionFiles = await visionMod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  }
+  // "full" model sees small, far bodies much better than "lite"; lower confidences so a far child is still found
+  const url = k => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${k}/float16/1/pose_landmarker_${k}.task`;
+  const opts = (k, d) => ({baseOptions:{modelAssetPath:url(k), delegate:d}, runningMode:'VIDEO', numPoses:1,
+    minPoseDetectionConfidence:.4, minPosePresenceConfidence:.4, minTrackingConfidence:.4});
+  let lmk = null;
+  for (const [k, d] of [[kind, 'GPU'], [kind, 'CPU'], ['lite', 'GPU'], ['lite', 'CPU']]){
+    try { lmk = await visionMod.PoseLandmarker.createFromOptions(visionFiles, opts(k, d)); poseModel = k + '/' + d; break; } catch (e){ console.warn('pose model failed', k, d, e); }
+  }
+  if (!lmk) throw new Error('pose model failed');
+  const old = landmarker; landmarker = lmk; poseMs = []; poseLoop.n = 0; if (old) try { old.close(); } catch (e){}
+}
+async function switchCamera(){
+  if (!stream) return;
+  try { await openCamera(); if (SET.cam !== 'front' && !poseModel.startsWith('full')) loadPose('full').catch(() => {}); if (G.parentOpen) syncParent(); beginCalib(); }
+  catch (e){ console.warn('camera switch failed', e); banner(T().camFail, 3, '#ff6fa0'); }
+}
 function beginCalib(){
   G.mode = 'calib'; classifier.resetCalib(); Object.assign(CAL, {active:true, t:0, okFor:0, badFor:0, total:0}); calibUi(true); show('hud', false); show('pause', false);
   showCue(null); say('ready', true);
 }
 // Pose runs on its own timer (~22 fps), separate from the 60 fps render loop.
 function poseLoop(){
-  if (!poseOn) return;
+  if (!poseOn) return; poseLoop.n = poseLoop.n || 0;
   const t0 = performance.now();
   if (landmarker && video.readyState >= 2 && !window.__fakePose){
     let res = null; try { res = landmarker.detectForVideo(video, t0); } catch (e){}
+    if (++poseLoop.n > 10){ poseMs.push(performance.now() - t0); if (poseMs.length > 60) poseMs.shift(); }   // skip GPU warm-up frames
+    // if the bigger model is too slow on this phone (<~12 fps), quietly switch to the light one
+    if (poseModel.startsWith('full') && poseMs.length >= 40 && !window.__fakePose && [...poseMs].sort((a, b) => a - b)[poseMs.length >> 1] > 80 && !loadPose.busy){
+      loadPose.busy = true; loadPose('lite').finally(() => loadPose.busy = false);
+    }
     handlePose(res && res.landmarks && res.landmarks[0] || null, t0);
   }
   poseTimer = setTimeout(poseLoop, Math.max(5, 1000 / POSE_FPS - (performance.now() - t0)));
@@ -926,7 +1015,8 @@ function updateCalib(dt){
   if (CAL.total > 20 && CAL.active){ $('calibText').textContent = T().cant; show('calibBtns', true); }
 }
 function drawSkeleton(lm){
-  const w = skel.width = 320, h = skel.height = 240; sctx.clearRect(0, 0, w, h);
+  const ar = CAM.w && CAM.h ? CAM.w / CAM.h : 4 / 3;
+  const w = skel.width = 384, h = skel.height = Math.round(384 / ar); sctx.clearRect(0, 0, w, h);
   // zone guides (raw image coords; the canvas is mirrored by CSS like the video)
   const z = classifier.zoneEdges();
   if (z && G.mode !== 'calib'){
@@ -940,11 +1030,22 @@ function drawSkeleton(lm){
     sctx.strokeRect(w * .28, h * .04, w * .44, h * .92); sctx.setLineDash([]);
   }
   if (!lm || !SET.skel) return;
-  const P = i => [lm[i].x * w, lm[i].y * h], vis = i => (lm[i].visibility ?? 1) > .5;
-  const bones = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]];
-  sctx.lineCap = 'round'; sctx.lineWidth = 5; sctx.strokeStyle = '#ffd23f';
+  const P = i => [lm[i].x * w, lm[i].y * h], vis = i => lm[i] && (lm[i].visibility ?? 1) > .3;
+  // full-body box (every visible point), so grown-ups can see the whole child is caught
+  const f = classifier.feat(lm);
+  if (f && f.box && f.box.n > 4){ const b = f.box, pad = .02; sctx.strokeStyle = f.full ? 'rgba(76,196,106,.9)' : 'rgba(255,210,63,.9)'; sctx.lineWidth = 2.5; sctx.setLineDash([6, 5]);
+    sctx.strokeRect((b.x0 - pad) * w, (b.y0 - pad) * h, (b.x1 - b.x0 + 2 * pad) * w, (b.y1 - b.y0 + 2 * pad) * h); sctx.setLineDash([]); }
+  const bones = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28],
+                 [15, 17], [15, 19], [15, 21], [17, 19], [16, 18], [16, 20], [16, 22], [18, 20], [27, 29], [29, 31], [27, 31], [28, 30], [30, 32], [28, 32],
+                 [0, 1], [1, 2], [2, 3], [3, 7], [0, 4], [4, 5], [5, 6], [6, 8], [9, 10]];
+  const sc = Math.max(1, w / 384);
+  sctx.lineCap = 'round'; sctx.lineWidth = 4 * sc; sctx.strokeStyle = '#ffd23f';
   for (const [a, b] of bones){ if (!vis(a) || !vis(b)) continue; const [x1, y1] = P(a), [x2, y2] = P(b); sctx.beginPath(); sctx.moveTo(x1, y1); sctx.lineTo(x2, y2); sctx.stroke(); }
-  sctx.fillStyle = '#ff6fa0'; [0, 11, 12, 23, 24, 25, 26, 27, 28].forEach(i => { if (!vis(i)) return; const [x, y] = P(i); sctx.beginPath(); sctx.arc(x, y, 5, 0, 7); sctx.fill(); });
+  // every one of the 33 dots: big ones for the body, small ones for face, hands and feet
+  const BIG = new Set([0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]); let seen = 0;
+  for (let i = 0; i < lm.length; i++){ if (!vis(i)) continue; seen++; const [x, y] = P(i);
+    sctx.fillStyle = BIG.has(i) ? '#ff6fa0' : '#7fd6ff'; sctx.beginPath(); sctx.arc(x, y, (BIG.has(i) ? 4.5 : 3) * sc, 0, 7); sctx.fill(); }
+  CAM.dots = seen;
 }
 function updatePip(){ const on = G.input === 'body' && (SET.pip || G.mode === 'calib') && !!stream || (window.__fakePose && SET.pip && G.input === 'body'); show('pip', on); }
 
@@ -992,12 +1093,14 @@ function syncParent(){
   document.querySelectorAll('#parent .tog .pb').forEach(b => b.classList.toggle('on', !!SET[b.dataset.k]));
   const m = G.moves;
   $('stats').textContent = `⭐ ${G.stars} · ✅ ${G.cleared} · 💥 ${G.bumps} · ⬆ ${m.jump} · ⬇ ${m.duck} · ⬅ ${m.left} · ➡ ${m.right}` + (G.input === 'body' && classifier.debug ? ` · body: rise ${classifier.debug.riseHip.toFixed(2)} side ${classifier.debug.dx.toFixed(2)}` : '');
+  $('camInfo').textContent = stream ? `📷 ${CAM.label || '?'} · ${CAM.w}×${CAM.h} · zoom ${CAM.zoom != null ? CAM.zoom : 'n/a'}${CAM.zoomMin != null ? ' (min ' + CAM.zoomMin + ')' : ''} · ${CAM.how} · pose ${poseModel || '-'}${poseMs.length ? ' ' + Math.round(poseMs.reduce((a, b) => a + b, 0) / poseMs.length) + 'ms' : ''} · dots ${CAM.dots || 0}/33` : '📷 camera off';
 }
 document.querySelectorAll('#parent .grp .pb').forEach(b => b.onclick = () => { const k = b.parentElement.dataset.k; SET[k] = b.dataset.v; save(); afterSetting(k); });
 document.querySelectorAll('#parent .tog .pb').forEach(b => b.onclick = () => { const k = b.dataset.k; SET[k] = !SET[k]; save(); afterSetting(k); });
 function afterSetting(k){
   if (k === 'sens' || k === 'flip') classifier.set({sensitivity:SET.sens, flip:SET.flip});
   if (k === 'lang') applyLang();
+  if (k === 'cam'){ applyLang(); switchCamera(); }
   if (k === 'music'){ if (SET.music && G.mode !== 'setup') musicStart(); applyVolumes(); }
   if (k === 'pip') updatePip();
   if (k.startsWith('m')) G.bag = [];
@@ -1012,6 +1115,6 @@ applyLang(); applyVolumes();
 
 // ---------------- test hooks (used by the headless screenshot tests) ----------------
 window.__game = {G, SET, classifier, scene, startGame, spawnObstacle, spawnItem, setLane, doJump, doDuck, handlePose, beginCalib, showCue, banner, confetti, burst,
-  update, render:() => renderer.render(scene, camera), updatePip, openParent, syncParent, calib:CAL, startFakeBody(){ window.__fakePose = true; G.input = 'body'; beginCalib(); show('pip', true); }};
+  update, render:() => renderer.render(scene, camera), updatePip, openParent, syncParent, calib:CAL, CAM, pickWideCamera, openCamera, get stream(){ return stream; }, startFakeBody(){ window.__fakePose = true; G.input = 'body'; beginCalib(); show('pip', true); }};
 </script>
 </body></html>
