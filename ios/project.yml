@@ -1,0 +1,29 @@
+name: BunnyDash
+options:
+  bundleIdPrefix: com.zaferdajani
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  BunnyDash:
+    type: application
+    platform: iOS
+    sources:
+      - path: BunnyDash
+        excludes: [Inject.js]
+      - path: BunnyDash/Inject.js
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zaferdajani.bunnydash
+        PRODUCT_NAME: BunnyDash
+        INFOPLIST_FILE: BunnyDash/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
