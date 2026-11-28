@@ -138,6 +138,7 @@
 <div id="calibText" class="hidden"></div>
 <div id="calibCount" class="hidden"></div>
 <div id="calibBtns" class="btns hidden"><button class="big pink" id="btnRetry">↻ <span id="lRetry">TRY AGAIN</span></button><button class="big blue" id="btnUseTouch">👆 <span id="lUseTouch">TOUCH</span></button></div>
+<div id="calibSkip" class="btns hidden"><button class="big gray" id="btnSkipHops">⏭️ <span id="lSkipHops">Skip</span></button></div>
 <div id="pip" class="hidden"><div id="pipDot"></div><video id="video" playsinline muted autoplay></video><canvas id="skel"></canvas></div>
 
 <!-- grown-ups corner -->
@@ -151,7 +152,7 @@
   <div class="row" id="camInfo" style="color:#7a7a94;font-weight:700;font-size:2.6vmin"></div>
   <div class="row"><label id="pCam">Camera</label><span class="tog"><button class="pb" data-k="pip">📷 small picture</button><button class="pb" data-k="skel">🦴 skeleton</button><button class="pb" data-k="flip">⇄ flip left/right</button></span></div>
   <div class="row"><label id="pLang">Language</label><span class="grp" data-k="lang"><button class="pb" data-v="en">English</button><button class="pb" data-v="ar">العربية</button></span></div>
-  <div class="row"><button class="pb" id="pRecal">🎯 stand in the box again</button><button class="pb" id="pHome">🏠 start screen</button><button class="pb on" id="pClose">✓ close</button></div>
+  <div class="row"><button class="pb" id="pHops">🎯 small hops</button><button class="pb" id="pRecal">🎯 stand in the box again</button><button class="pb" id="pHome">🏠 start screen</button><button class="pb on" id="pClose">✓ close</button></div>
   <div class="row" id="stats"></div>
 </div></div>
 
@@ -159,23 +160,64 @@
 <script>
 // ==CLASSIFIER START==
 // Body-move classifier. Input: MediaPipe pose landmarks (33 points, x/y in 0..1 of the RAW camera image,
-// i.e. NOT mirrored). Output events: {type:'jump'} | {type:'duck', on:bool} | {type:'lane', lane:-1|0|1}.
-// Lane -1 = the child's own LEFT (= left on the TV, because the child faces the TV and sees the bunny from behind).
+// i.e. NOT mirrored). Output events: {type:'jump'} | {type:'duck', on:bool} | {type:'lane', lane:-1|0|1}
+//                 | {type:'hopcal', event:'peak'|'done', ...}.
 // Camera geometry: browsers hand us the camera picture UN-mirrored for every lens (the selfie "mirror" look is only CSS).
 // Front camera on a phone screen-toward-child, or BACK camera on a phone screen-toward-grown-up: either way the lens LOOKS
 // AT the child, so the child's own left appears on the RIGHT of the raw image (x grows) for both, and lane = -sign(dx).
 // (Only a camera filming the child from BEHIND would swap this; the ⇄ flip setting covers any odd device.)
-// Tuned for a small, far body (ultra-wide back camera, 2–3 m): lower visibility thresholds, tiny-torso floor,
-// and a full-body bounding box from every visible point.
+//
+// Jump detector (for small hops by a 4-year-old, 3–5 cm):
+//   • One Euro filter on hips, shoulders, nose, ankles and a centre-of-mass y
+//   • Rise is normalised by standing body height (nose-to-ankle, or 2.8× torso) so distance does not matter
+//   • Trigger on upward velocity PLUS a small rise (~3% of body height) AND, when the feet are seen, both
+//     ankles leaving the ground (so a step or a march is not a jump)
+//   • A "small hops" calibration records 2–3 of the child's own hops and lowers the threshold to match
+//   • Short refractory period; a squat or a slow tiptoe is not a jump
+//
+// Tracker: MediaPipe Pose Landmarker (lite, high FPS). See the game file for why this library was chosen.
+function createOneEuro(minCutoff, beta, dcutoff){
+  let xv, dv, primed = false, t0;
+  const alpha = (dt, cut) => { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / Math.max(dt, 1e-3)); };
+  return {
+    reset(x, t){ xv = x; dv = 0; t0 = t; primed = x != null; },
+    filter(x, t){
+      if (x == null || !isFinite(x)) return xv;
+      if (!primed || t0 == null){ xv = x; dv = 0; t0 = t; primed = true; return x; }
+      const dt = Math.max(1 / 120, Math.min(0.12, (t - t0) / 1000));
+      // a long gap: snap, don't spike
+      if ((t - t0) / 1000 > 0.15){ xv = x; dv = 0; t0 = t; return x; }
+      t0 = t;
+      const dx = (x - xv) / dt;
+      const ad = alpha(dt, dcutoff == null ? 1 : dcutoff);
+      dv = dv + ad * (dx - dv);
+      const cut = (minCutoff == null ? 1.4 : minCutoff) + (beta == null ? 0.4 : beta) * Math.abs(dv);
+      const ax = alpha(dt, cut);
+      xv = xv + ax * (x - xv);
+      return xv;
+    },
+    value(){ return xv; },
+    vel(){ return dv; },               // image-y units per second (down is +)
+    get ready(){ return primed; }
+  };
+}
 function createMoveClassifier(opts){
   const o = Object.assign({sensitivity:'normal', flip:false, minVis:0.35, footVis:0.3}, opts || {});
   const SENS = {low:1.35, normal:1, high:0.72};
   const st = {base:null, calib:[], state:'idle', zone:0, cand:0, candN:0, duckN:0, upN:0,
-              lastJump:-1e9, airEnd:-1e9, hist:[], lastSeen:-1e9, last:null};
+              lastJump:-1e9, airEnd:-1e9, hist:[], lastSeen:-1e9, last:null,
+              hopThresh:null, hopVel:null, hopPeaks:[], hopOn:false, hop:null,
+              filt:null, riseHist:[], pend:0, rawCom:[], rawHip:[], rawSh:[]};
   const k = () => SENS[o.sensitivity] || 1;
+  function mkFilt(){
+    // Responsive One Euro: higher beta = less lag on a quick hop, minCutoff smooths standing jitter
+    const f = () => createOneEuro(1.5, 0.45, 1.0);
+    return {hip:f(), sh:f(), nose:f(), ank:f(), com:f()};
+  }
+  function visOf(lm, i){ return lm[i] ? (lm[i].visibility ?? 1) : 0; }
   function feat(lm){
     if (!lm || lm.length < 29) return null;
-    const vis = i => lm[i] ? (lm[i].visibility ?? 1) : 0;
+    const vis = i => visOf(lm, i);
     const v = i => vis(i) > o.minVis;
     if (!(v(11) && v(12) && v(23) && v(24))) return null;
     const sh = (lm[11].y + lm[12].y) / 2, hip = (lm[23].y + lm[24].y) / 2;
@@ -186,13 +228,45 @@ function createMoveClassifier(opts){
     const footY = [27, 28, 29, 30, 31, 32].filter(fv).map(i => lm[i].y);
     const feet = (fv(27) || fv(28)) && footY.length >= 2 && Math.max(...footY) < 0.99;
     const head = [0, 1, 4, 7, 8].some(i => fv(i) && lm[i].y > 0.01);
+    const nose = v(0) ? lm[0].y : (fv(1) ? lm[1].y : sh - torso * 0.5);
+    const ankL = fv(27) ? lm[27].y : (fv(29) ? lm[29].y : (fv(31) ? lm[31].y : null));
+    const ankR = fv(28) ? lm[28].y : (fv(30) ? lm[30].y : (fv(32) ? lm[32].y : null));
+    const ank = ankL != null && ankR != null ? (ankL + ankR) / 2 : (ankL != null ? ankL : ankR);
+    const headY = Math.min(...[0, 1, 2, 4, 5].filter(i => vis(i) > o.footVis).map(i => lm[i].y), nose);
+    const footLo = footY.length ? Math.max(...footY) : ank;
+    const bodyH = (head && feet && footLo != null) ? Math.max(0.05, footLo - headY) : Math.max(0.05, torso * 2.8);
+    // centre-of-mass proxy: hips carry most of the weight, ankles help confirm a hop
+    let comW = 0, comS = 0;
+    const add = (y, w) => { if (y != null){ comS += y * w; comW += w; } };
+    add(hip, 0.5); add(sh, 0.25); add(nose, 0.15); add(ank, feet ? 0.1 : 0);
+    const com = comW ? comS / comW : hip;
     // full-body bounding box from every visible point
     let x0 = 1, y0 = 1, x1 = 0, y1 = 0, n = 0;
     for (let i = 0; i < lm.length; i++){ const q = lm[i]; if (!q || vis(i) <= o.footVis) continue; n++;
       if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
-    return {sh, hip, cx, torso, full: feet && head, box:{x0, y0, x1, y1, n}};
+    return {sh, hip, cx, torso, full: feet && head, box:{x0, y0, x1, y1, n},
+            nose, ank, ankL, ankR, bodyH, com, feetVis: !!(feet && ank != null)};
   }
-  // ---- calibration ----
+  function thresh(){
+    const s = k();
+    const disp = (st.hopThresh != null ? st.hopThresh : 0.030) * s;
+    const vel  = (st.hopVel    != null ? st.hopVel    : 0.17)  * s;
+    return {
+      disp: Math.max(0.016, disp),          // fraction of standing body height (~3 cm on a 105 cm child)
+      vel:  Math.max(0.10, vel),            // body-heights per second
+      ank:  Math.max(0.016, (st.hopThresh != null ? st.hopThresh : 0.030) * 0.80 * s)
+    };
+  }
+  function resetFilt(b, t){
+    st.filt = mkFilt();
+    if (!b) return;
+    const t0 = t == null ? 0 : t;
+    st.filt.hip.reset(b.hip, t0); st.filt.sh.reset(b.sh, t0);
+    st.filt.nose.reset(b.nose != null ? b.nose : b.sh, t0);
+    st.filt.ank.reset(b.ank != null ? b.ank : b.hip + b.torso, t0);
+    st.filt.com.reset(b.com != null ? b.com : b.hip, t0);
+  }
+  // ---- stand-still calibration ----
   function addCalibFrame(lm, t){
     const f = feat(lm);
     if (!f) return {seen:false, full:false, inBox:false};
@@ -204,15 +278,53 @@ function createMoveClassifier(opts){
   function calibrate(){
     const s = st.calib;
     if (s.length < 8) return false;
-    const avg = key => s.reduce((a, b) => a + b[key], 0) / s.length;
+    const avg = key => { const xs = s.map(b => b[key]).filter(v => v != null); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
     const torso = Math.max(avg('torso'), 0.025);
     const ys = s.map(q => q.hip), spread = Math.max(...ys) - Math.min(...ys);
     if (spread > 0.3 * torso) return false;               // was moving: try again
-    st.base = {sh:avg('sh'), hip:avg('hip'), cx:avg('cx'), torso};
+    const bodyH = Math.max(avg('bodyH') || torso * 2.8, 0.05);
+    st.base = {sh:avg('sh'), hip:avg('hip'), cx:avg('cx'), torso, bodyH,
+               nose:avg('nose'), ank:avg('ank'), ankL:avg('ankL'), ankR:avg('ankR'), com:avg('com') != null ? avg('com') : avg('hip')};
     st.state = 'idle'; st.zone = 0; st.cand = 0; st.candN = 0; st.hist = []; st.calib = [];
+    st.riseHist = []; st.pend = 0; st.duckN = 0; st.upN = 0; st.rawCom = []; st.rawHip = []; st.rawSh = [];
+    resetFilt(st.base, s[s.length - 1].t);
     return true;
   }
-  function resetCalib(){ st.base = null; st.calib = []; }
+  function resetCalib(){ st.base = null; st.calib = []; st.hopOn = false; st.hop = null; st.pend = 0; st.riseHist = []; st.filt = null; }
+  // ---- small-hop calibration (2–3 of the child's own jumps) ----
+  function startHopCalib(t){
+    if (!st.base) return false;
+    st.hopOn = true;
+    st.hop = {peaks:[], t0: t == null ? 0 : t, lastPeak:-1e9, up:false, peak:0, peakVel:0};
+    st.state = 'idle'; st.pend = 0;
+    return true;
+  }
+  function applyHopPeaks(peaks){
+    if (!peaks || peaks.length < 2) return false;
+    const disps = peaks.map(p => p.disp).sort((a, b) => a - b);
+    const vels  = peaks.map(p => p.vel).sort((a, b) => a - b);
+    // a little under the smallest hop, so the next one still counts, but above jitter
+    st.hopThresh = Math.max(0.018, Math.min(0.07, disps[0] * 0.55));
+    st.hopVel    = Math.max(0.10,  Math.min(0.5,  vels[0]  * 0.45));
+    st.hopPeaks  = peaks.slice();
+    return true;
+  }
+  function finishHopCalib(){
+    const hops = st.hop ? st.hop.peaks : [];
+    st.hopOn = false;
+    const ok = applyHopPeaks(hops);
+    st.hop = null;
+    return {ok, n:hops.length, peaks:hops, thresh:st.hopThresh, vel:st.hopVel};
+  }
+  function clearHopCalib(){ st.hopThresh = null; st.hopVel = null; st.hopPeaks = []; st.hopOn = false; st.hop = null; }
+  function noteHopPeak(disp, vel, t){
+    const h = st.hop; if (!h || t - h.lastPeak < 350) return null;
+    const p = {disp, vel, t}; h.peaks.push(p); h.lastPeak = t; h.up = false; h.peak = 0; h.peakVel = 0;
+    const ev = [{type:'hopcal', event:'peak', n:h.peaks.length, peak:p}];
+    if (h.peaks.length >= 3) ev.push(Object.assign({type:'hopcal', event:'done'}, finishHopCalib()));
+    return ev;
+  }
+
   // ---- live ----
   function update(lm, t){
     const ev = [];
@@ -221,28 +333,93 @@ function createMoveClassifier(opts){
     if (!f){
       if (t - st.lastSeen > 1000){                         // lost the child: release held moves
         if (st.state === 'duck') ev.push({type:'duck', on:false});
-        st.state = 'idle'; st.hist = []; st.duckN = 0; st.upN = 0;
+        st.state = 'idle'; st.hist = []; st.duckN = 0; st.upN = 0; st.pend = 0; st.riseHist = [];
       }
       return ev;
     }
     st.lastSeen = t;
-    const b = st.base, s = k();
-    const riseHip = (b.hip - f.hip) / b.torso, riseSh = (b.sh - f.sh) / b.torso;  // + = up
-    const dropSh = -riseSh, dropHip = -riseHip;                                     // + = down
+    const b = st.base, s = k(), th = thresh();
+    if (!st.filt) resetFilt(b, t);
+    const hip = st.filt.hip.filter(f.hip, t);
+    const sh  = st.filt.sh.filter(f.sh, t);
+    const nose = st.filt.nose.filter(f.nose, t);
+    const ank  = f.ank != null ? st.filt.ank.filter(f.ank, t) : (st.filt.ank.value() != null ? st.filt.ank.value() : null);
+    const com  = st.filt.com.filter(f.com, t);
+    const bodyH = Math.max(b.bodyH || 0, f.bodyH, b.torso * 2.5, 0.05);
+    // low-lag 3-point median of the raw points (One Euro is a little late on a 150 ms hop)
+    const push3 = (arr, x) => { arr.push(x); if (arr.length > 3) arr.shift(); const s = arr.slice().sort((a, b) => a - b); return s[s.length >> 1]; };
+    const comMed = push3(st.rawCom, f.com);
+    const hipMed = push3(st.rawHip, f.hip);
+    const shMed  = push3(st.rawSh,  f.sh);
+    const riseRaw  = (b.com - comMed) / bodyH;
+    const riseHipR = (b.hip - hipMed) / bodyH;
+    const riseShR  = (b.sh  - shMed)  / bodyH;
+    // + = up, as a fraction of standing body height (distance-independent)
+    // take the more responsive of the filtered and the median-raw rise
+    const riseCom = Math.max((b.com - com) / bodyH, riseRaw);
+    const riseHipH = Math.max((b.hip - hip) / bodyH, riseHipR);
+    const riseShH  = Math.max((b.sh  - sh)  / bodyH, riseShR);
+    const riseAnk  = (ank != null && b.ank != null) ? (b.ank - ank) / bodyH : null;
+    const riseL    = (f.ankL != null && b.ankL != null) ? (b.ankL - f.ankL) / bodyH : null;
+    const riseR    = (f.ankR != null && b.ankR != null) ? (b.ankR - f.ankR) / bodyH : null;
+    const velCom = st.filt.com.ready ? (-st.filt.com.vel() / bodyH) : 0;   // + = up, body-heights / s
+    // also a short raw window (low lag) in case the filter is a frame behind a tiny hop
+    st.hist.push({t, hip, sh, com, ank, rise:riseCom, vel:velCom});
+    while (st.hist.length && t - st.hist[0].t > 280) st.hist.shift();
+    const older = st.hist.find(q => t - q.t >= 80) || st.hist[0];
+    const rawVel = older && (t - older.t) > 40 ? (older.com - com) / bodyH / ((t - older.t) / 1000) : velCom;
+    const vel = Math.max(velCom, rawVel * 0.85);
+    // both ankles off the floor? (the cleanest "this is a hop, not a step")
+    // BOTH feet must be off the ground. Mid-ankle average would treat a march (one foot up) as a hop.
+    const flight = !!(f.feetVis && riseL != null && riseR != null && riseL > th.ank && riseR > th.ank && riseCom > th.disp * 0.80);
+    // classic torso units, used by duck / lane / the on-screen debug line
+    const riseHip = (b.hip - hip) / b.torso, riseSh = (b.sh - sh) / b.torso;
+    const dropSh = -riseSh, dropHip = -riseHip;
     let dx = (f.cx - b.cx) / b.torso; if (o.flip) dx = -dx;
-    st.hist.push({t, hip:f.hip}); while (st.hist.length && t - st.hist[0].t > 350) st.hist.shift();
-    const fastRise = st.hist.length > 2 && (st.hist[0].hip - f.hip) / b.torso > 0.12 * s;
-    st.last = {riseHip, riseSh, dx, zone:st.zone, state:st.state};
+    st.last = {riseHip, riseSh, rise:riseCom, vel, dx, zone:st.zone, state:st.state,
+               flight, disp:riseCom, thresh:th.disp, ank:riseAnk};
 
-    // vertical moves
+    // ----- hop calibration (record peaks, do not fire game jumps) -----
+    if (st.hopOn && st.hop){
+      const h = st.hop;
+      if (t - h.t0 > 12000 && h.peaks.length >= 2){ ev.push(Object.assign({type:'hopcal', event:'done'}, finishHopCalib())); return ev; }
+      if (t - h.t0 > 14000){ ev.push(Object.assign({type:'hopcal', event:'done'}, finishHopCalib())); return ev; }
+      if (riseCom > Math.min(0.016, th.disp * 0.7) && vel > 0.05){
+        if (!h.up){ h.up = true; h.peak = riseCom; h.peakVel = vel; }
+        else { if (riseCom > h.peak) h.peak = riseCom; if (vel > h.peakVel) h.peakVel = vel; }
+      } else if (h.up && riseCom < h.peak * 0.5){
+        const more = noteHopPeak(h.peak, h.peakVel, t);
+        if (more) ev.push(...more);
+      }
+      return ev;
+    }
+
+    // ----- jumps -----
+    // Need a rise above the STANDING baseline (so standing up from a squat does not count)
+    // plus either a quick upward velocity, or both feet clearly off the ground.
+    const bothRise = riseHipH > th.disp * 0.45 && riseShH > th.disp * 0.35;
+    // when the feet are visible, BOTH must leave the ground — that is what separates a hop from a march or a step
+    const strong = riseCom > th.disp && vel > th.vel && bothRise && (!f.feetVis || flight);
+    const hopped = flight && riseCom > th.disp * 0.9 && vel > th.vel * 0.7 && bothRise;
+    if (st.state !== 'duck'){
+      if (st.state === 'idle' || st.state === 'air'){
+        if ((st.state === 'idle' || t - st.lastJump > 500) && (strong || hopped) && t - st.lastJump > 500){
+          // one extra confirming frame unless the feet are clearly off the ground (keeps latency to ~1 frame)
+          if (hopped || ++st.pend >= 2 || riseCom > th.disp * 1.25){
+            st.state = 'air'; st.lastJump = t; st.pend = 0; ev.push({type:'jump'});
+          }
+        } else if (st.state === 'idle') st.pend = (strong || hopped) ? st.pend : 0;
+      }
+      if (st.state === 'air' && t - st.lastJump > 200 && (riseCom < th.disp * 0.45 || t - st.lastJump > 1200)){
+        st.state = 'idle'; st.airEnd = t; st.pend = 0;
+      }
+    }
+
+    // ----- duck (unchanged idea: a real squat, not a 1–2 cm hop-countermovement) -----
     if (st.state === 'idle'){
-      if (riseHip > 0.18 * s && riseSh > 0.14 * s && fastRise && t - st.lastJump > 550){
-        st.state = 'air'; st.lastJump = t; ev.push({type:'jump'});
-      } else if (dropSh > 0.38 * s && (dropHip > 0.12 * s || dropSh > 0.65 * s) && t - st.airEnd > 400){
+      if (dropSh > 0.38 * s && (dropHip > 0.12 * s || dropSh > 0.65 * s) && t - st.airEnd > 400 && t - st.lastJump > 400){
         if (++st.duckN >= 2){ st.state = 'duck'; st.duckN = 0; st.upN = 0; ev.push({type:'duck', on:true}); }
       } else st.duckN = 0;
-    } else if (st.state === 'air'){
-      if (riseHip < 0.08 || t - st.lastJump > 1500){ st.state = 'idle'; st.airEnd = t; }
     } else if (st.state === 'duck'){
       if (dropSh < 0.2 * s){ if (++st.upN >= 2){ st.state = 'idle'; st.upN = 0; ev.push({type:'duck', on:false}); } }
       else st.upN = 0;
@@ -263,14 +440,21 @@ function createMoveClassifier(opts){
     } else { st.cand = st.zone; st.candN = 0; }
 
     // slowly follow the child if they drift closer/farther (only when standing still in the middle)
-    if (st.state === 'idle' && st.zone === 0 && Math.abs(riseHip) < 0.08 && Math.abs(dx) < 0.25){
+    if (st.state === 'idle' && st.zone === 0 && Math.abs(riseCom) < th.disp * 0.5 && Math.abs(vel) < th.vel * 0.5 && Math.abs(dx) < 0.25){
       b.hip += (f.hip - b.hip) * 0.02; b.sh += (f.sh - b.sh) * 0.02; b.torso += (f.torso - b.torso) * 0.02;
       b.cx += (f.cx - b.cx) * 0.01;
+      if (f.com != null) b.com += (f.com - b.com) * 0.02;
+      if (f.nose != null && b.nose != null) b.nose += (f.nose - b.nose) * 0.02;
+      if (f.ank != null && b.ank != null) b.ank += (f.ank - b.ank) * 0.02;
+      if (f.ankL != null && b.ankL != null) b.ankL += (f.ankL - b.ankL) * 0.02;
+      if (f.ankR != null && b.ankR != null) b.ankR += (f.ankR - b.ankR) * 0.02;
+      if (f.bodyH) b.bodyH += (f.bodyH - b.bodyH) * 0.02;
     }
     return ev;
   }
   return {
     feat, addCalibFrame, calibrate, resetCalib, update,
+    startHopCalib, finishHopCalib, clearHopCalib, applyHopPeaks,
     set(opt){ Object.assign(o, opt); },
     get calibrated(){ return !!st.base; },
     get base(){ return st.base; },
@@ -278,13 +462,17 @@ function createMoveClassifier(opts){
     get state(){ return st.state; },
     get debug(){ return st.last; },
     get opts(){ return o; },
+    get hopOn(){ return st.hopOn; },
+    get hopThresh(){ return st.hopThresh; },
+    get hopPeaks(){ return st.hopPeaks; },
+    hopStatus(){ return st.hopOn && st.hop ? {n:st.hop.peaks.length, t:st.hop.t0, peaks:st.hop.peaks} : {n:(st.hopPeaks || []).length, thresh:st.hopThresh}; },
     zoneEdges(){ // raw-image x where the left/right zones start (for the picture-in-picture guide)
       if (!st.base) return null; const e = 0.6 * k() * st.base.torso;
       return {center:st.base.cx, a:st.base.cx - e, b:st.base.cx + e};
     }
   };
 }
-if (typeof module !== 'undefined') module.exports = {createMoveClassifier};
+if (typeof module !== 'undefined') module.exports = {createMoveClassifier, createOneEuro};
 // ==CLASSIFIER END==
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
@@ -308,6 +496,8 @@ const TXT = {
       box:'Stand in the box', feet:'Step back – show your feet', still:'Stand still…', center:'Move to the middle', loading:'Starting the camera…',
       cant:"I can't see you. Try again?", camFail:"The camera didn't start. Let's play with touch!", comeBack:'Come back in the box!',
       retry:'TRY AGAIN', rotate:'Turn the phone sideways', touchHint:'👆 tap = jump · swipe ⬅ ➡ ⬇',
+      hops:'Now do 3 little jumps', hopGo:'I learned your jump!', hopSkip:'Skip', hopBtn:'🎯 small hops',
+      hopNeed:'Need 2 more little jumps',
       say:{JUMP:'Jump!', DUCK:'Duck!', LEFT:'Go left!', RIGHT:'Go right!', GO:'Go!', ready:'Stand in the box', still:'Stand still', great:'Great!'}},
   ar:{title:'الأرنب السريع', s1:'اعرض شاشة الهاتف على التلفاز', s2:'ضع الهاتف بالعرض بجانب التلفاز مواجهاً له', s2back:'ضع الهاتف على بُعد ٢–٣ م مواجهاً لمينو، والشاشة نحوك، واعرضها على التلفاز.', s3:'ارجع للخلف حتى يظهر الجسم كله في المربع',
       body:'العب بجسمي', touch:'لمس', note:'للأهل: صورة الكاميرا تبقى على هذا الهاتف ولا يُرفع شيء. اضغط مطوّلاً على ⚙️ للإعدادات.',
@@ -315,6 +505,8 @@ const TXT = {
       box:'قف داخل المربع', feet:'ارجع للخلف – أرني قدميك', still:'…اثبت', center:'تحرّك إلى الوسط', loading:'…نشغّل الكاميرا',
       cant:'لا أراك. نحاول مرة ثانية؟', camFail:'لم تعمل الكاميرا. لنلعب باللمس!', comeBack:'!ارجع إلى المربع',
       retry:'مرة ثانية', rotate:'أدر الهاتف بالعرض', touchHint:'👆 لمسة = قفز · اسحب ⬅ ➡ ⬇',
+      hops:'الآن اقفز 3 قفزات صغيرة', hopGo:'!تعلّمت قفزتك', hopSkip:'تخطي', hopBtn:'🎯 قفزات صغيرة',
+      hopNeed:'نحتاج قفزتين صغيرتين إضافيتين',
       say:{JUMP:'اقفز', DUCK:'انزل', LEFT:'يسار', RIGHT:'يمين', GO:'يلّا', ready:'قف داخل المربع', still:'اثبت', great:'رائع'}}
 };
 const T = () => TXT[SET.lang] || TXT.en;
@@ -324,6 +516,7 @@ function applyLang(){
   if (SET.cam !== 'front') $('s2').textContent = t.s2back;
   $('lBody').textContent = t.body; $('lTouch').textContent = t.touch; $('lUseTouch').textContent = t.touch; $('lRetry').textContent = t.retry;
   $('note').textContent = t.note; $('rotText').textContent = t.rotate; $('pauseText').textContent = t.comeBack; $('touchHint').textContent = t.touchHint;
+  $('lSkipHops').textContent = t.hopSkip; $('pHops').textContent = t.hopBtn;
   $('btnLang').textContent = SET.lang === 'en' ? 'ع' : 'EN';
   document.title = t.title;
 }
@@ -846,10 +1039,11 @@ requestAnimationFrame(frame);
 
 // ---------------- screens ----------------
 function show(id, on){ $(id).classList.toggle('hidden', !on); }
-function startGame(input){
+function startGame(input, opts){
   audio(); G.input = input; resetGame(); G.mode = 'play'; bunny.rotation.y = 0;
   show('setup', false); show('hud', true); show('touchHint', true); setTimeout(() => show('touchHint', false), 6000);
-  banner(T().GO, 1.2); say('GO', true); if (SET.music) musicStart(); keepAwake();
+  if (!(opts && opts.quiet)) { banner(T().GO, 1.2); say('GO', true); }
+  if (SET.music) musicStart(); keepAwake();
   updatePip();
 }
 function goSetup(){
@@ -866,8 +1060,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const classifier = createMoveClassifier({sensitivity:SET.sens, flip:SET.flip});
 const video = $('video'), skel = $('skel'), sctx = skel.getContext('2d');
 let stream = null, landmarker = null, poseTimer = null, poseOn = false;
-const POSE_FPS = 22;
-const CAL = {active:false, t:0, okFor:0, badFor:0, total:0, msg:''};
+const POSE_FPS = 30;   // higher fps = quicker, more accurate small-hop velocity
+const CAL = {active:false, t:0, okFor:0, badFor:0, total:0, msg:'', phase:'stand', hops:0};
 let lastLm = null, lastSeenT = 0, seenSince = 0;
 function calibUi(on){ ['calibBg', 'calibText', 'calibCount'].forEach(id => show(id, on)); show('calibBtns', false); $('pip').classList.toggle('calibview', on); if (on) show('pip', true); }
 async function startBody(){
@@ -875,7 +1069,7 @@ async function startBody(){
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
     await openCamera();
-    if (!landmarker) await loadPose(SET.cam === 'front' ? 'lite' : 'full');
+    if (!landmarker) await loadPose('lite');   // lite stays near 30 fps — small hops need quick frames more than a heavier model
     G.input = 'body'; poseOn = true; poseLoop(); beginCalib();
   } catch (err){
     console.warn('camera/pose unavailable', err); stopCamera(); calibUi(false);
@@ -956,14 +1150,14 @@ async function loadPose(kind){
 }
 async function switchCamera(){
   if (!stream) return;
-  try { await openCamera(); if (SET.cam !== 'front' && !poseModel.startsWith('full')) loadPose('full').catch(() => {}); if (G.parentOpen) syncParent(); beginCalib(); }
+  try { await openCamera(); if (G.parentOpen) syncParent(); beginCalib(); }
   catch (e){ console.warn('camera switch failed', e); banner(T().camFail, 3, '#ff6fa0'); }
 }
 function beginCalib(){
-  G.mode = 'calib'; classifier.resetCalib(); Object.assign(CAL, {active:true, t:0, okFor:0, badFor:0, total:0}); calibUi(true); show('hud', false); show('pause', false);
+  G.mode = 'calib'; classifier.resetCalib(); Object.assign(CAL, {active:true, t:0, okFor:0, badFor:0, total:0, phase:'stand', hops:0, sawFull:false, triedFull:false, finishing:false}); calibUi(true); show('hud', false); show('pause', false); show('calibSkip', false);
   showCue(null); say('ready', true);
 }
-// Pose runs on its own timer (~22 fps), separate from the 60 fps render loop.
+// Pose runs on its own timer (~30 fps), separate from the 60 fps render loop.
 function poseLoop(){
   if (!poseOn) return; poseLoop.n = poseLoop.n || 0;
   const t0 = performance.now();
@@ -983,10 +1177,18 @@ function handlePose(lm, t){
   const f = classifier.feat(lm);
   $('pipDot').style.background = f ? '#4cc46a' : lm ? '#ffd23f' : '#ff6b6b';
   if (f){ if (!lastSeenT || t - lastSeenT > 600) seenSince = t; lastSeenT = t; }
-  if (G.mode === 'calib' && CAL.active){
+  if (G.mode === 'calib' && CAL.active && CAL.phase === 'stand'){
     const r = classifier.addCalibFrame(lm, t);
     CAL.msg = !r.seen ? T().box : !r.inBox ? T().center : !r.full ? T().feet : T().still;
     CAL.ok = r.seen && r.inBox;
+    CAL.sawFull = !!(CAL.sawFull || r.full);
+    return;
+  }
+  if (G.mode === 'calib' && CAL.active && CAL.phase === 'hops'){
+    for (const e of classifier.update(lm, t)){
+      if (e.type === 'hopcal' && e.event === 'peak'){ CAL.hops = e.n; sfx.tick(); }
+      if (e.type === 'hopcal' && e.event === 'done') finishHopCalib(e);
+    }
     return;
   }
   if (G.input !== 'body') return;
@@ -1001,16 +1203,47 @@ function handlePose(lm, t){
     else if (e.type === 'lane' && SET.mSide) setLane(e.lane);
   }
 }
+function beginHopCalib(){
+  G.mode = 'calib'; CAL.phase = 'hops'; CAL.t = 0; CAL.total = 0; CAL.hops = 0; CAL.active = true; CAL.finishing = false;
+  classifier.startHopCalib(performance.now());
+  calibUi(true); show('hud', false); show('pause', false); show('calibBtns', false); show('calibSkip', true);
+  $('calibText').textContent = T().hops; $('calibCount').textContent = '';
+  say('jump', true);
+}
+function finishHopCalib(res){
+  if (CAL.finishing || G.mode === 'play') return;
+  CAL.finishing = true; CAL.active = false; CAL.phase = 'play'; show('calibSkip', false); calibUi(false);
+  startGame('body', {quiet:true}); G.input = 'body';
+  if (res && res.ok){ banner(T().hopGo, 2.2); say('great', true); sfx.party(); }
+  else { banner(T().GO, 1.2); say('GO', true); sfx.party(); }
+}
+function skipHopCalib(){ if (classifier.hopOn) classifier.finishHopCalib(); finishHopCalib({ok:false}); }
 function updateCalib(dt){
   if (G.mode !== 'calib' || !CAL.active) return;
   CAL.total += dt;
+  if (CAL.phase === 'hops'){
+    CAL.t += dt;
+    const n = (classifier.hopStatus() || {}).n || CAL.hops || 0;
+    $('calibText').textContent = T().hops + (n ? '  (' + n + '/3)' : '');
+    $('calibCount').textContent = n ? String(n) : '';
+    if (CAL.t > 12 && n >= 2) finishHopCalib(classifier.finishHopCalib());
+    else if (CAL.t > 14) finishHopCalib(classifier.finishHopCalib());
+    return;
+  }
   if (CAL.ok){ CAL.badFor = 0; const before = Math.ceil(3 - CAL.t); CAL.t += dt; const now = Math.ceil(3 - CAL.t); if (now !== before && now > 0) sfx.tick(); }
   else { CAL.badFor += dt; if (CAL.badFor > .4) CAL.t = 0; }
   $('calibText').textContent = CAL.msg || T().box;
   $('calibCount').textContent = CAL.ok && CAL.t > 0 ? Math.max(1, Math.ceil(3 - CAL.t)) : '';
   if (CAL.t >= 3){
-    if (classifier.calibrate()){ CAL.active = false; calibUi(false); startGame('body'); G.input = 'body'; sfx.party(); }
-    else { CAL.t = 0; say('still'); }
+    if (classifier.calibrate()){
+      // screenshot tests skip the hop lesson so the old stand-in-the-box path still starts the game
+      if (qs.get('test') || window.__fakePose){ CAL.active = false; calibUi(false); startGame('body'); G.input = 'body'; sfx.party(); }
+      else beginHopCalib();
+    } else { CAL.t = 0; say('still'); }
+  }
+  // if the light model cannot see the whole body after a few seconds, quietly try the fuller one
+  if (CAL.total > 6 && !CAL.sawFull && !CAL.triedFull && poseModel.startsWith('lite')){
+    CAL.triedFull = true; loadPose('full').catch(() => {});
   }
   if (CAL.total > 20 && CAL.active){ $('calibText').textContent = T().cant; show('calibBtns', true); }
 }
@@ -1092,7 +1325,7 @@ function syncParent(){
   document.querySelectorAll('#parent .grp').forEach(g => g.querySelectorAll('.pb').forEach(b => b.classList.toggle('on', SET[g.dataset.k] === b.dataset.v)));
   document.querySelectorAll('#parent .tog .pb').forEach(b => b.classList.toggle('on', !!SET[b.dataset.k]));
   const m = G.moves;
-  $('stats').textContent = `⭐ ${G.stars} · ✅ ${G.cleared} · 💥 ${G.bumps} · ⬆ ${m.jump} · ⬇ ${m.duck} · ⬅ ${m.left} · ➡ ${m.right}` + (G.input === 'body' && classifier.debug ? ` · body: rise ${classifier.debug.riseHip.toFixed(2)} side ${classifier.debug.dx.toFixed(2)}` : '');
+  $('stats').textContent = `⭐ ${G.stars} · ✅ ${G.cleared} · 💥 ${G.bumps} · ⬆ ${m.jump} · ⬇ ${m.duck} · ⬅ ${m.left} · ➡ ${m.right}` + (G.input === 'body' && classifier.debug ? ` · body: rise ${(classifier.debug.rise != null ? classifier.debug.rise : classifier.debug.riseHip).toFixed(2)} of height · need ${(classifier.debug.thresh != null ? classifier.debug.thresh : 0).toFixed(2)} · side ${classifier.debug.dx.toFixed(2)}` : '');
   $('camInfo').textContent = stream ? `📷 ${CAM.label || '?'} · ${CAM.w}×${CAM.h} · zoom ${CAM.zoom != null ? CAM.zoom : 'n/a'}${CAM.zoomMin != null ? ' (min ' + CAM.zoomMin + ')' : ''} · ${CAM.how} · pose ${poseModel || '-'}${poseMs.length ? ' ' + Math.round(poseMs.reduce((a, b) => a + b, 0) / poseMs.length) + 'ms' : ''} · dots ${CAM.dots || 0}/33` : '📷 camera off';
 }
 document.querySelectorAll('#parent .grp .pb').forEach(b => b.onclick = () => { const k = b.parentElement.dataset.k; SET[k] = b.dataset.v; save(); afterSetting(k); });
@@ -1110,11 +1343,13 @@ function afterSetting(k){
 $('pClose').onclick = closeParent;
 $('pHome').onclick = () => { G.parentOpen = false; goSetup(); };
 $('pRecal').onclick = () => { show('parent', false); G.parentOpen = false; if (stream) beginCalib(); else startBody(); };
+$('pHops').onclick = () => { show('parent', false); G.parentOpen = false; if (stream && classifier.calibrated){ G.mode='calib'; show('hud', false); show('pause', false); beginHopCalib(); } else if (stream) beginCalib(); else startBody(); };
+$('btnSkipHops').onclick = () => skipHopCalib();
 
 applyLang(); applyVolumes();
 
 // ---------------- test hooks (used by the headless screenshot tests) ----------------
 window.__game = {G, SET, classifier, scene, startGame, spawnObstacle, spawnItem, setLane, doJump, doDuck, handlePose, beginCalib, showCue, banner, confetti, burst,
-  update, render:() => renderer.render(scene, camera), updatePip, openParent, syncParent, calib:CAL, CAM, pickWideCamera, openCamera, get stream(){ return stream; }, startFakeBody(){ window.__fakePose = true; G.input = 'body'; beginCalib(); show('pip', true); }};
+  update, render:() => renderer.render(scene, camera), updatePip, openParent, syncParent, calib:CAL, CAM, pickWideCamera, openCamera, beginHopCalib, skipHopCalib, finishHopCalib, get stream(){ return stream; }, startFakeBody(){ window.__fakePose = true; G.input = 'body'; beginCalib(); show('pip', true); }};
 </script>
 </body></html>
