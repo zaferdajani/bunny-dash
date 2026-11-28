@@ -217,6 +217,7 @@ final class PhoneViewController: UIViewController {
 final class TouchMirrorView: UIImageView {
     var onTouch: ((CGFloat, CGFloat, String) -> Void)?
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = true; isMultipleTouchEnabled = false }
+    convenience init() { self.init(frame: .zero) }
     required init?(coder: NSCoder) { fatalError() }
     private func norm(_ t: UITouch) -> (CGFloat, CGFloat) {
         let p = t.location(in: self)
