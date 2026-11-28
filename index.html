@@ -185,6 +185,11 @@
   <div id="tvStepsBox" class="hidden"><div id="tvNoWay"></div>
     <ol><li id="tvs1"></li><li id="tvs2"></li><li id="tvs3"></li></ol>
     <div class="tip" id="tvTip1"></div><div class="tip" id="tvTip2"></div><div class="tip" id="tvTip3"></div><div class="tip" id="tvStopMirror"></div></div>
+  <div id="tvClipBox" style="margin-top:1.4vmin;border-top:2px dashed #e4e4ee;padding-top:1.2vmin">
+    <div class="tip" id="tvClipNote" style="text-align:center"></div>
+    <button class="big blue" id="btnTvClip">📼 <span id="lTvClip">Test: bunny video on the TV</span></button>
+    <div id="tvClipQ" class="hidden" style="margin-top:1vmin"><div id="tvClipAsk"></div>
+      <button class="big green" id="btnTvClipYes">👍 <span id="lTvClipYes">Yes</span></button> <button class="big gray" id="btnTvClipNo">👎 <span id="lTvClipNo">No</span></button></div></div>
   <div class="btns"><button class="big pink" id="btnTvMirror">📱 <span id="lTvMirror">Screen Mirroring steps</span></button>
     <span id="tvAnywayRow"><button class="big gray" id="btnTvAnyway">📺 <span id="lTvAnyway">Try AirPlay anyway</span></button></span>
     <button class="big green" id="btnTvOk">✓ <span id="lTvOk">OK</span></button><button class="big blue" id="btnTvClose"><span id="lTvClose">Close</span></button></div>
@@ -1414,7 +1419,9 @@ const TVT = {
       s1:'Swipe down from the top-right corner of the phone.', s2:'Tap Screen Mirroring (two rectangles) and pick your LG TV.', s3:'Turn the phone sideways, open Bunny Dash and press PLAY.',
       tip1:'Tip: turn on Do Not Disturb so no messages pop up on the TV.', tip2:'Tip: in Safari tap Share → Add to Home Screen, then open Bunny Dash from the icon: no browser bars on the TV.',
       tip3:'Tip: ⚙️ → turn off “small picture” if you want only the game on the TV.', tryAnyway:'Try AirPlay anyway', close:'Close', stopMirror:'To stop: Control Center → Screen Mirroring → Stop Mirroring.',
-      ready:'AirPlay did not start. Screen Mirroring is the way to go.', stopped:'Stopped sending to the TV.', setupTv:'Bunny Dash', setupSub:'Press PLAY on the phone'},
+      ready:'AirPlay did not start. Screen Mirroring is the way to go.', stopped:'Stopped sending to the TV.', setupTv:'Bunny Dash', setupSub:'Press PLAY on the phone',
+      clip:'Test: bunny video on the TV', clipNote:'This sends a real video file (12 s) to the TV, just to see if your TV takes AirPlay videos.', clipAsk:'Is the bunny video playing on the TV?', yes:'Yes', no:'No',
+      clipYes:'Great: your TV plays AirPlay videos. The game itself still needs Screen Mirroring.', clipNo:'OK: your TV is not taking AirPlay videos from Safari. Use Screen Mirroring.', clipStop:'Stop video'},
   ar:{btn:'أرسل إلى التلفاز', title:'اعرض اللعبة على التلفاز', try:'يجب أن تظهر قائمة AirPlay. اختر تلفاز LG.',
       tryNote:'إذا بقي التلفاز أسود أو لم يحدث شيء، استخدم «مرآة الشاشة».', mirrorBtn:'خطوات مرآة الشاشة', ok:'حسناً',
       sending:'تظهر على التلفاز', sendingSub:'اللعبة على الشاشة الكبيرة. الكاميرا ما زالت تتابع مينو.', stop:'أوقف الإرسال',
@@ -1422,9 +1429,12 @@ const TVT = {
       s1:'اسحب للأسفل من الزاوية العلوية اليمنى للهاتف.', s2:'اضغط «مرآة الشاشة» (مستطيلان) واختر تلفاز LG.', s3:'أدر الهاتف بالعرض، افتح الأرنب السريع واضغط العب.',
       tip1:'نصيحة: فعّل «عدم الإزعاج» حتى لا تظهر الرسائل على التلفاز.', tip2:'نصيحة: في سفاري: مشاركة ← إضافة إلى الشاشة الرئيسية، ثم افتح اللعبة من الأيقونة بلا أشرطة المتصفح.',
       tip3:'نصيحة: ⚙️ ← أوقف «صورة صغيرة» إذا أردت اللعبة وحدها على التلفاز.', tryAnyway:'جرّب AirPlay على أي حال', close:'إغلاق', stopMirror:'للإيقاف: مركز التحكم ← مرآة الشاشة ← إيقاف المرآة.',
-      ready:'لم يعمل AirPlay. مرآة الشاشة هي الحل.', stopped:'أُوقف الإرسال إلى التلفاز.', setupTv:'الأرنب السريع', setupSub:'اضغط العب على الهاتف'}
+      ready:'لم يعمل AirPlay. مرآة الشاشة هي الحل.', stopped:'أُوقف الإرسال إلى التلفاز.', setupTv:'الأرنب السريع', setupSub:'اضغط العب على الهاتف',
+      clip:'تجربة: فيديو الأرنب على التلفاز', clipNote:'يرسل هذا ملف فيديو حقيقياً (12 ثانية) إلى التلفاز، فقط لنعرف إن كان التلفاز يقبل فيديو AirPlay.', clipAsk:'هل فيديو الأرنب يعمل على التلفاز؟', yes:'نعم', no:'لا',
+      clipYes:'رائع: التلفاز يعرض فيديو AirPlay. اللعبة نفسها ما زالت تحتاج «مرآة الشاشة».', clipNo:'حسناً: التلفاز لا يقبل فيديو AirPlay من سفاري. استخدم «مرآة الشاشة».', clipStop:'أوقف الفيديو'}
 };
 const TV = {on:false, engaged:false, canvas:null, ctx:null, video:null, stream:null, dest:null, lastDraw:0, frames:0, picker:'none', lastResult:localStorage.getItem('bd_tv_result') || '', events:[], fell:false};
+const CLIP = {on:false, video:null, wireless:false, result:localStorage.getItem('bd_tv_video') || '', events:[]};
 const tvT = () => TVT[SET.lang] || TVT.en;
 const tvCapable = () => !!(HTMLCanvasElement.prototype.captureStream && window.MediaStream);
 function tvPickerKind(v){ return typeof v.webkitShowPlaybackTargetPicker === 'function' ? 'webkit' : (v.remote && typeof v.remote.prompt === 'function') ? 'remote' : 'none'; }
@@ -1436,6 +1446,8 @@ function tvText(){
   $('tvNoWay').textContent = t.noway; ['s1','s2','s3'].forEach(k => $('tv' + k).textContent = t[k]);
   $('tvTip1').textContent = t.tip1; $('tvTip2').textContent = t.tip2; $('tvTip3').textContent = t.tip3; $('tvStopMirror').textContent = t.stopMirror;
   $('lTvAnyway').textContent = t.tryAnyway; $('lTvClose').textContent = t.close;
+  $('tvClipNote').textContent = CLIP.result === 'ok' ? t.clipYes : CLIP.result === 'no' ? t.clipNo : t.clipNote;
+  $('lTvClip').textContent = CLIP.on ? t.clipStop : t.clip; $('tvClipAsk').textContent = t.clipAsk; $('lTvClipYes').textContent = t.yes; $('lTvClipNo').textContent = t.no;
 }
 function tvMode(m){ // 'try' = picker opened, 'steps' = mirroring steps, null = closed
   show('tvHelp', !!m); $('tvStepsBox').classList.toggle('hidden', m !== 'steps'); $('tvTryBox').classList.toggle('hidden', m !== 'try');
@@ -1531,14 +1543,40 @@ function tvBlack(){ localStorage.setItem('bd_tv_result', 'black'); TV.lastResult
 function tvOk(){ localStorage.setItem('bd_tv_result', 'ok'); TV.lastResult = 'ok'; tvMode(null); }
 $('btnTv').onclick = $('btnTvTop').onclick = () => { audio(); if (TV.on && TV.engaged) { document.body.classList.add('tvmode'); return; } tvStart(false); };
 $('btnTvMirror').onclick = () => { tvStop(); tvMode('steps'); };
-$('btnTvOk').onclick = () => { tvOk(); };
+$('btnTvOk').onclick = () => { if (CLIP.on) clipStop(); tvOk(); };
 $('btnTvAnyway').onclick = () => { localStorage.removeItem('bd_tv_result'); TV.lastResult = ''; tvStart(true); };
-$('btnTvClose').onclick = () => tvMode(null);
+$('btnTvClose').onclick = () => { if (CLIP.on) clipStop(); tvMode(null); };
 $('btnTvStop').onclick = () => tvStop(true);
 $('btnTvBlack').onclick = () => tvBlack();
 $('btnLang').addEventListener('click', tvText);
 document.querySelectorAll('#parent .grp[data-k="lang"] .pb').forEach(b => b.addEventListener('click', tvText));
 tvText();
-Object.assign(window.__game, {TV, tvStart, tvStop, tvDraw, tvWireless, tvBlack});
+// ---- "TV test" with a REAL video file ----
+// Why: AirPlay can only send a video the TV can download by itself (a real web address). A live game is not a file, so it cannot go
+// this way (MediaSource/blob/Service-Worker videos stay inside the phone). This button checks the LG accepts AirPlay video at all,
+// which is what a future pre-recorded "copy the bunny" warm-up video would need.
+function clipStop(){ CLIP.on = false; CLIP.wireless = false; if (CLIP.video){ try { CLIP.video.pause(); CLIP.video.removeAttribute('src'); CLIP.video.load(); CLIP.video.remove(); } catch (e){} } CLIP.video = null; show('tvClipQ', false); tvText(); }
+async function clipStart(){
+  if (CLIP.on){ clipStop(); return; }
+  if (TV.on) tvStop();
+  const v = document.createElement('video'); v.id = 'tvClip'; v.playsInline = true; v.loop = true; v.preload = 'auto';
+  v.setAttribute('playsinline', ''); v.setAttribute('x-webkit-airplay', 'allow'); v.disableRemotePlayback = false;
+  v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
+  v.src = new URL('tv/airplay-check.mp4', location.href).href; document.body.appendChild(v); CLIP.video = v; CLIP.on = true;
+  const log = e => CLIP.events.push(e + '@' + Math.round(performance.now()));
+  v.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => { CLIP.wireless = !!v.webkitCurrentPlaybackTargetIsWireless; log('wireless:' + CLIP.wireless); if (CLIP.wireless) show('tvClipQ', true); });
+  if (v.remote){ try { v.remote.addEventListener('connect', () => { CLIP.wireless = true; log('remote:connect'); show('tvClipQ', true); }); } catch (e){} }
+  v.addEventListener('playing', () => log('playing')); v.addEventListener('error', () => log('error'));
+  tvText();
+  const kind = tvPickerKind(v);
+  try { if (kind === 'webkit') v.webkitShowPlaybackTargetPicker(); else if (kind === 'remote') await v.remote.prompt(); else log('no-picker'); } catch (e){ log('picker-error:' + (e && e.name)); }
+  v.play().catch(e => log('play-error:' + (e && e.name)));
+  setTimeout(() => { if (CLIP.on) show('tvClipQ', true); }, 4000); // ask anyway: some TVs never send the "wireless" signal
+}
+function clipAnswer(ok){ CLIP.result = ok ? 'ok' : 'no'; localStorage.setItem('bd_tv_video', CLIP.result); clipStop(); }
+$('btnTvClip').onclick = () => { audio(); clipStart(); };
+$('btnTvClipYes').onclick = () => clipAnswer(true);
+$('btnTvClipNo').onclick = () => clipAnswer(false);
+Object.assign(window.__game, {CLIP, clipStart, clipStop, TV, tvStart, tvStop, tvDraw, tvWireless, tvBlack});
 </script>
 </body></html>
