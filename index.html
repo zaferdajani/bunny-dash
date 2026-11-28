@@ -28,6 +28,23 @@
   .btns{display:flex;gap:3vmin;flex-wrap:wrap;justify-content:center}
   .big{border:none;border-radius:5vmin;padding:2vmin 5vmin;font:inherit;font-size:5vmin;font-weight:800;color:#fff;cursor:pointer;
     box-shadow:0 1.2vmin 0 rgba(0,0,0,.14);min-height:14vmin;display:flex;align-items:center;gap:2vmin}
+  /* ---- Send to TV (src/4-tv) ---- */
+  #tvHelp{position:fixed;inset:0;z-index:40;background:rgba(40,40,60,.55);display:flex;align-items:center;justify-content:center}
+  #tvHelp .panel{background:#fff;border-radius:3vmin;padding:2.4vmin 3.4vmin;max-width:84vw;max-height:92vh;overflow:auto;font-size:3.1vmin;font-weight:700;color:#4a4a6a;text-align:center}
+  #tvHelp h2{margin:0 0 1vmin;font-size:4.6vmin;color:#ff6fa0}
+  #tvHelp ol{text-align:left;margin:1vmin auto;padding-left:5vmin;max-width:70vw}
+  #tvHelp li{margin:.8vmin 0}
+  #tvHelp .tip{font-size:2.6vmin;color:#7a7a94;margin:.5vmin 0;text-align:left}
+  #tvHelp .btns{margin-top:1.6vmin;gap:2vmin}
+  #tvHelp .big{font-size:3.6vmin;min-height:10vmin;padding:1.2vmin 3.4vmin}
+  #tvCtl{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:1.5vmin;padding-top:max(3vmin,env(safe-area-inset-top));
+    background:linear-gradient(#5aa9f0,#8fd3ff);color:#fff;text-align:center;pointer-events:none}
+  #tvCtl h2{margin:0;font-size:6vmin;text-shadow:0 .6vmin 0 rgba(0,0,0,.12)} #tvCtl p{margin:0;font-size:3vmin;font-weight:800;opacity:.95}
+  #tvCtl .btns{position:fixed;left:2vmin;bottom:max(2vmin,env(safe-area-inset-bottom));gap:1.6vmin;pointer-events:auto}
+  #tvCtl .big{min-height:10vmin;font-size:3.4vmin;padding:1vmin 3vmin}
+  body.tvmode #tvCtl{display:flex}
+  body.tvmode #hud{visibility:hidden}
+  body.tvmode #pip:not(.calibview){left:50%;right:auto;top:26vmin;bottom:auto;transform:translateX(-50%);width:40vw!important;z-index:7}
   .big:active{transform:translateY(1vmin);box-shadow:0 .3vmin 0 rgba(0,0,0,.14)}
   .green{background:#4cc46a}.blue{background:#5aa9f0}.pink{background:#ff6fa0}.gray{background:#a0a3b8}
   .note{font-size:2.6vmin;color:#7a7a94;text-align:center;max-width:80vw}
@@ -96,6 +113,7 @@
 <div id="pause" class="hidden"><div id="pauseText">Come back in the box!</div></div>
 
 <div class="topbar">
+  <button class="sb" id="btnTvTop" aria-label="send to TV">📺</button>
   <button class="sb" id="btnMute" aria-label="sound">🔊</button>
   <button class="sb" id="btnGear" aria-label="grown-ups (hold)"><span class="fill" id="gearFill"></span>⚙️</button>
 </div>
@@ -128,6 +146,7 @@
   <div class="btns">
     <button class="big green" id="btnBody">🏃 <span id="lBody">PLAY WITH MY BODY</span></button>
     <button class="big blue" id="btnTouch">👆 <span id="lTouch">TOUCH</span></button>
+    <button class="big pink" id="btnTv">📺 <span id="lTv">Send to TV</span></button>
     <button class="big gray" id="btnLang" style="min-width:12vmin;justify-content:center">ع</button>
   </div>
   <div class="note" id="note">Grown-up: the camera picture stays on this phone. Nothing is uploaded. Hold ⚙️ for settings.</div>
@@ -154,6 +173,20 @@
   <div class="row"><label id="pLang">Language</label><span class="grp" data-k="lang"><button class="pb" data-v="en">English</button><button class="pb" data-v="ar">العربية</button></span></div>
   <div class="row"><button class="pb" id="pHops">🎯 small hops</button><button class="pb" id="pRecal">🎯 stand in the box again</button><button class="pb" id="pHome">🏠 start screen</button><button class="pb on" id="pClose">✓ close</button></div>
   <div class="row" id="stats"></div>
+</div></div>
+
+<!-- send to TV -->
+<div id="tvCtl"><h2 id="tvSendTitle">📺 Showing on the TV</h2><p id="tvSendSub"></p>
+  <div class="btns"><button class="big gray" id="btnTvStop">⏹ <span id="lTvStop">Stop sending</span></button><button class="big pink" id="btnTvBlack">🖥️ <span id="lTvBlack">TV is black?</span></button></div></div>
+<div id="tvHelp" class="hidden"><div class="panel">
+  <h2 id="tvHelpTitle">Show the game on the TV</h2>
+  <div id="tvTryBox" class="hidden"><div id="tvTry"></div><div id="tvTryNote" class="tip" style="text-align:center"></div></div>
+  <div id="tvStepsBox" class="hidden"><div id="tvNoWay"></div>
+    <ol><li id="tvs1"></li><li id="tvs2"></li><li id="tvs3"></li></ol>
+    <div class="tip" id="tvTip1"></div><div class="tip" id="tvTip2"></div><div class="tip" id="tvTip3"></div><div class="tip" id="tvStopMirror"></div></div>
+  <div class="btns"><button class="big pink" id="btnTvMirror">📱 <span id="lTvMirror">Screen Mirroring steps</span></button>
+    <span id="tvAnywayRow"><button class="big gray" id="btnTvAnyway">📺 <span id="lTvAnyway">Try AirPlay anyway</span></button></span>
+    <button class="big green" id="btnTvOk">✓ <span id="lTvOk">OK</span></button><button class="big blue" id="btnTvClose"><span id="lTvClose">Close</span></button></div>
 </div></div>
 
 <div id="rotate"><div style="font-size:20vmin">📱↻</div><div id="rotText">Turn the phone sideways</div></div>
@@ -1348,8 +1381,151 @@ $('btnSkipHops').onclick = () => skipHopCalib();
 
 applyLang(); applyVolumes();
 
+
 // ---------------- test hooks (used by the headless screenshot tests) ----------------
 window.__game = {G, SET, classifier, scene, startGame, spawnObstacle, spawnItem, setLane, doJump, doDuck, handlePose, beginCalib, showCue, banner, confetti, burst,
   update, render:() => renderer.render(scene, camera), updatePip, openParent, syncParent, calib:CAL, CAM, pickWideCamera, openCamera, beginHopCalib, skipHopCalib, finishHopCalib, get stream(){ return stream; }, startFakeBody(){ window.__fakePose = true; G.input = 'body'; beginCalib(); show('pip', true); }};
+
+// ==================== "Send to TV" (kept in its own file; appended to the game module by build.sh) ====================
+// Goal: show ONLY the game on the LG TV (AirPlay 2), not the whole phone.
+// Plan: draw the game (sky + 3D scene + sparkles + HUD) into one 1280x720 canvas -> captureStream(30), mix the game sound with a
+// MediaStreamDestination, put the stream on a hidden <video x-webkit-airplay="allow"> and open the AirPlay picker.
+// HONEST NOTE: as of the latest WebKit bug tracker (bug 281693, still open) iPhone Safari cannot AirPlay a <video> whose source is a
+// MediaStream. So we try it, check whether iOS says "wireless", give a big "TV is black?" escape hatch, remember the answer,
+// and fall back to clear Screen Mirroring steps.
+const TVT = {
+  en:{btn:'Send to TV', title:'Show the game on the TV', try:'The AirPlay list should be open. Pick the LG TV.',
+      tryNote:'If the TV stays black or nothing happens, use Screen Mirroring instead.', mirrorBtn:'Screen Mirroring steps', ok:'OK',
+      sending:'Showing on the TV', sendingSub:'The game is on the big screen. Minu is still tracked by the camera.', stop:'Stop sending',
+      black:'TV is black?', noway:"This phone can't send just the game to the TV (Safari doesn't allow it yet). Use Screen Mirroring:",
+      s1:'Swipe down from the top-right corner of the phone.', s2:'Tap Screen Mirroring (two rectangles) and pick your LG TV.', s3:'Turn the phone sideways, open Bunny Dash and press PLAY.',
+      tip1:'Tip: turn on Do Not Disturb so no messages pop up on the TV.', tip2:'Tip: in Safari tap Share → Add to Home Screen, then open Bunny Dash from the icon: no browser bars on the TV.',
+      tip3:'Tip: ⚙️ → turn off “small picture” if you want only the game on the TV.', tryAnyway:'Try AirPlay anyway', close:'Close', stopMirror:'To stop: Control Center → Screen Mirroring → Stop Mirroring.',
+      ready:'AirPlay did not start. Screen Mirroring is the way to go.', stopped:'Stopped sending to the TV.', setupTv:'Bunny Dash', setupSub:'Press PLAY on the phone'},
+  ar:{btn:'أرسل إلى التلفاز', title:'اعرض اللعبة على التلفاز', try:'يجب أن تظهر قائمة AirPlay. اختر تلفاز LG.',
+      tryNote:'إذا بقي التلفاز أسود أو لم يحدث شيء، استخدم «مرآة الشاشة».', mirrorBtn:'خطوات مرآة الشاشة', ok:'حسناً',
+      sending:'تظهر على التلفاز', sendingSub:'اللعبة على الشاشة الكبيرة. الكاميرا ما زالت تتابع مينو.', stop:'أوقف الإرسال',
+      black:'التلفاز أسود؟', noway:'لا يمكن لهذا الهاتف إرسال اللعبة وحدها إلى التلفاز (سفاري لا يسمح بذلك بعد). استخدم «مرآة الشاشة»:',
+      s1:'اسحب للأسفل من الزاوية العلوية اليمنى للهاتف.', s2:'اضغط «مرآة الشاشة» (مستطيلان) واختر تلفاز LG.', s3:'أدر الهاتف بالعرض، افتح الأرنب السريع واضغط العب.',
+      tip1:'نصيحة: فعّل «عدم الإزعاج» حتى لا تظهر الرسائل على التلفاز.', tip2:'نصيحة: في سفاري: مشاركة ← إضافة إلى الشاشة الرئيسية، ثم افتح اللعبة من الأيقونة بلا أشرطة المتصفح.',
+      tip3:'نصيحة: ⚙️ ← أوقف «صورة صغيرة» إذا أردت اللعبة وحدها على التلفاز.', tryAnyway:'جرّب AirPlay على أي حال', close:'إغلاق', stopMirror:'للإيقاف: مركز التحكم ← مرآة الشاشة ← إيقاف المرآة.',
+      ready:'لم يعمل AirPlay. مرآة الشاشة هي الحل.', stopped:'أُوقف الإرسال إلى التلفاز.', setupTv:'الأرنب السريع', setupSub:'اضغط العب على الهاتف'}
+};
+const TV = {on:false, engaged:false, canvas:null, ctx:null, video:null, stream:null, dest:null, lastDraw:0, frames:0, picker:'none', lastResult:localStorage.getItem('bd_tv_result') || '', events:[], fell:false};
+const tvT = () => TVT[SET.lang] || TVT.en;
+const tvCapable = () => !!(HTMLCanvasElement.prototype.captureStream && window.MediaStream);
+function tvPickerKind(v){ return typeof v.webkitShowPlaybackTargetPicker === 'function' ? 'webkit' : (v.remote && typeof v.remote.prompt === 'function') ? 'remote' : 'none'; }
+function tvText(){
+  const t = tvT();
+  $('lTv').textContent = t.btn; $('tvHelpTitle').textContent = t.title;
+  $('tvTry').textContent = t.try; $('tvTryNote').textContent = t.tryNote; $('lTvMirror').textContent = t.mirrorBtn; $('lTvOk').textContent = t.ok;
+  $('tvSendTitle').textContent = '📺 ' + t.sending; $('tvSendSub').textContent = t.sendingSub; $('lTvStop').textContent = t.stop; $('lTvBlack').textContent = t.black;
+  $('tvNoWay').textContent = t.noway; ['s1','s2','s3'].forEach(k => $('tv' + k).textContent = t[k]);
+  $('tvTip1').textContent = t.tip1; $('tvTip2').textContent = t.tip2; $('tvTip3').textContent = t.tip3; $('tvStopMirror').textContent = t.stopMirror;
+  $('lTvAnyway').textContent = t.tryAnyway; $('lTvClose').textContent = t.close;
+}
+function tvMode(m){ // 'try' = picker opened, 'steps' = mirroring steps, null = closed
+  show('tvHelp', !!m); $('tvStepsBox').classList.toggle('hidden', m !== 'steps'); $('tvTryBox').classList.toggle('hidden', m !== 'try');
+  $('tvAnywayRow').classList.toggle('hidden', m !== 'steps' || !tvCapable());
+  $('btnTvMirror').classList.toggle('hidden', m !== 'try');
+  document.body.classList.toggle('tvhelp', !!m);
+}
+// ---- draw one TV frame: sky + sun + 3D scene + sparkles + HUD (everything the child sees, nothing else) ----
+function tvRoundRect(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function tvBig(c, text, x, y, size, fill, stroke = '#fff', sw = 0.09){
+  c.font = `900 ${size}px "Baloo 2","Arial Rounded MT Bold","Comic Sans MS",system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.lineWidth = size * sw * 2; c.strokeStyle = stroke; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y);
+}
+function tvDraw(){
+  const W = 1280, H = 720, c = TV.ctx; if (!c) return;
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7cc8ff'); g.addColorStop(.45, '#b9e4ff'); g.addColorStop(.7, '#fff3d6'); g.addColorStop(1, '#fff3d6');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#ffe066'; c.shadowColor = '#fff2a8'; c.shadowBlur = 40; c.beginPath(); c.arc(W * .84 - 50, H * .06 + 50, 50, 0, 7); c.fill(); c.shadowBlur = 0;
+  // 3D scene + sparkles: scale to fill 16:9, crop the extra width of a long phone screen (the road is in the middle)
+  const cover = (src) => { const sw = src.width, sh = src.height; if (!sw || !sh) return; const k = Math.max(W / sw, H / sh), dw = sw * k, dh = sh * k; c.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh); };
+  try { cover(canvas); cover(fx); } catch (e){}
+  // HUD (read from the real HUD so the TV always matches)
+  if (!$('hud').classList.contains('hidden')){
+    tvRoundRect(c, 24, 22, 190, 80, 40); c.fillStyle = 'rgba(255,255,255,.92)'; c.fill();
+    tvBig(c, '⭐ ' + (G.stars || 0), 119, 64, 52, '#f5a400', 'rgba(255,255,255,0)', 0);
+    const spans = [...$('word').children]; const tw = 74, gap = 10, x0 = W / 2 - (spans.length * (tw + gap) - gap) / 2;
+    spans.forEach((sp, i) => { const x = x0 + i * (tw + gap), got = sp.classList.contains('got'), next = sp.classList.contains('next');
+      tvRoundRect(c, x, 20, tw, 84, 16); c.fillStyle = got ? '#fff' : 'rgba(255,255,255,.6)'; c.fill();
+      c.lineWidth = 5; c.setLineDash(got ? [] : [10, 8]); c.strokeStyle = got ? '#fff' : next ? '#ff6fa0' : 'rgba(80,80,110,.25)'; c.stroke(); c.setLineDash([]);
+      tvBig(c, sp.textContent, x + tw / 2, 64, 58, got ? '#ff6fa0' : 'rgba(80,80,110,.35)', 'rgba(255,255,255,0)', 0); });
+    if (!$('cue').classList.contains('hidden')){
+      const ar = $('cue').querySelector('.arrow'), w = $('cue').querySelector('.w');
+      const wt = w.textContent, cw = 180 + wt.length * 70, cx = W / 2 - cw / 2;
+      tvBig(c, ar.textContent, cx + 90, H * .27, 120, ar.style.color || '#ff8a00'); tvBig(c, wt, cx + 180 + wt.length * 35, H * .27, 128, w.style.color || '#ff8a00');
+    }
+    if (!$('banner').classList.contains('hidden')) tvBig(c, $('banner').textContent, W / 2, H * .3, 112, $('banner').style.color || '#ffb400');
+    if (!$('bigword').classList.contains('hidden')) tvBig(c, $('bigword').textContent, W / 2, H * .45, 190, '#ff6fa0');
+    if (G.mode === 'paused') { tvRoundRect(c, W / 2 - 330, H / 2 - 60, 660, 120, 40); c.fillStyle = '#fff'; c.fill(); tvBig(c, T().comeBack, W / 2, H / 2, 58, '#ff6fa0', 'rgba(255,255,255,0)', 0); }
+  } else if (G.mode === 'setup' || G.mode === 'calib'){ // title / waiting screen
+    c.fillStyle = 'rgba(255,250,240,.78)'; c.fillRect(0, 0, W, H);
+    tvBig(c, tvT().setupTv, W / 2, H * .36, 150, '#ff6fa0'); tvBig(c, G.mode === 'calib' ? ($('calibText').textContent || '') : tvT().setupSub, W / 2, H * .6, 60, '#4a4a6a');
+    if (G.mode === 'calib' && $('calibCount').textContent) tvBig(c, $('calibCount').textContent, W / 2, H * .8, 120, '#fff', '#ff6fa0');
+  }
+  TV.frames++;
+}
+function tvHook(){ // draw right after every render (the WebGL picture is still in the buffer in the same task)
+  if (tvHook.done) return; tvHook.done = true;
+  const r0 = renderer.render.bind(renderer);
+  renderer.render = (...a) => { r0(...a); if (TV.on){ const n = performance.now(); if (n - TV.lastDraw >= 30){ TV.lastDraw = n; tvDraw(); } } };
+}
+function tvBuild(){
+  if (TV.stream) return;
+  const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; cv.id = 'tvCanvas';
+  cv.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1'; document.body.appendChild(cv);
+  TV.canvas = cv; TV.ctx = cv.getContext('2d'); tvDraw();
+  const vs = cv.captureStream(30); const tracks = [...vs.getVideoTracks()];
+  const a = audio(); if (a){ TV.dest = a.createMediaStreamDestination(); master.connect(TV.dest); tracks.push(...TV.dest.stream.getAudioTracks()); }
+  TV.stream = new MediaStream(tracks);
+  const v = document.createElement('video'); v.id = 'tvVideo'; v.playsInline = true; v.muted = true; v.autoplay = true; v.setAttribute('playsinline', ''); v.setAttribute('x-webkit-airplay', 'allow');
+  v.removeAttribute('disableRemotePlayback'); v.disableRemotePlayback = false;
+  v.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1'; document.body.appendChild(v);
+  v.srcObject = TV.stream; TV.video = v; TV.picker = tvPickerKind(v);
+  const log = e => TV.events.push(e + '@' + Math.round(performance.now()));
+  v.addEventListener('webkitplaybacktargetavailabilitychanged', e => { TV.avail = e.availability; log('avail:' + e.availability); });
+  v.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => { log('wireless:' + v.webkitCurrentPlaybackTargetIsWireless); tvWireless(!!v.webkitCurrentPlaybackTargetIsWireless); });
+  if (v.remote){ try { v.remote.addEventListener('connect', () => { log('remote:connect'); tvWireless(true); }); v.remote.addEventListener('disconnect', () => { log('remote:disconnect'); tvWireless(false); }); } catch (e){} }
+  tvHook();
+}
+// the phone is told "this video is on a wireless screen": from now the game sound goes to the TV and the phone becomes a controller
+function tvWireless(on){
+  if (on === TV.engaged) return; TV.engaged = on;
+  document.body.classList.toggle('tvmode', on);
+  try { if (on){ master.disconnect(ac.destination); TV.video.muted = false; } else { master.connect(ac.destination); TV.video.muted = true; } } catch (e){}
+  if (on){ tvMode(null); updatePip(); } else if (TV.on && !TV.fell) { /* AirPlay was switched off in the system UI */ }
+}
+async function tvStart(forceTry){
+  tvText(); const v = TV.video;
+  if (!forceTry && (TV.lastResult === 'black' || !tvCapable())){ tvMode('steps'); return; }
+  try { tvBuild(); TV.on = true; TV.fell = false; await TV.video.play().catch(() => {}); } catch (e){ console.warn('tv build failed', e); tvMode('steps'); return; }
+  const kind = TV.picker = tvPickerKind(TV.video);
+  if (kind === 'none'){ TV.on = false; tvMode('steps'); return; }
+  try {
+    if (kind === 'webkit') TV.video.webkitShowPlaybackTargetPicker(); else await TV.video.remote.prompt();
+    tvMode('try');
+  } catch (e){ console.warn('picker refused', e); TV.events.push('picker-error:' + (e && e.name)); tvMode('steps'); }
+}
+function tvStop(msg){
+  TV.on = false; tvWireless(false);
+  try { if (TV.video){ TV.video.pause(); TV.video.srcObject = null; TV.video.remove(); } if (TV.dest) try { master.disconnect(TV.dest); } catch (e){} if (TV.stream) TV.stream.getTracks().forEach(t => t.stop()); if (TV.canvas) TV.canvas.remove(); } catch (e){}
+  TV.stream = TV.video = TV.canvas = TV.ctx = TV.dest = null; document.body.classList.remove('tvmode'); tvMode(null); if (msg) banner(tvT().stopped, 1.5);
+}
+function tvBlack(){ localStorage.setItem('bd_tv_result', 'black'); TV.lastResult = 'black'; tvStop(); tvMode('steps'); }
+function tvOk(){ localStorage.setItem('bd_tv_result', 'ok'); TV.lastResult = 'ok'; tvMode(null); }
+$('btnTv').onclick = $('btnTvTop').onclick = () => { audio(); if (TV.on && TV.engaged) { document.body.classList.add('tvmode'); return; } tvStart(false); };
+$('btnTvMirror').onclick = () => { tvStop(); tvMode('steps'); };
+$('btnTvOk').onclick = () => { tvOk(); };
+$('btnTvAnyway').onclick = () => { localStorage.removeItem('bd_tv_result'); TV.lastResult = ''; tvStart(true); };
+$('btnTvClose').onclick = () => tvMode(null);
+$('btnTvStop').onclick = () => tvStop(true);
+$('btnTvBlack').onclick = () => tvBlack();
+$('btnLang').addEventListener('click', tvText);
+document.querySelectorAll('#parent .grp[data-k="lang"] .pb').forEach(b => b.addEventListener('click', tvText));
+tvText();
+Object.assign(window.__game, {TV, tvStart, tvStop, tvDraw, tvWireless, tvBlack});
 </script>
 </body></html>
