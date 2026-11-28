@@ -147,6 +147,7 @@
     <button class="big green" id="btnBody">🏃 <span id="lBody">PLAY WITH MY BODY</span></button>
     <button class="big blue" id="btnTouch">👆 <span id="lTouch">TOUCH</span></button>
     <button class="big pink" id="btnTv">📺 <span id="lTv">Send to TV</span></button>
+    <button class="big pink" id="btnWarm">🐰 <span id="lWarm">WARM-UP</span></button>
     <button class="big gray" id="btnLang" style="min-width:12vmin;justify-content:center">ع</button>
   </div>
   <div class="note" id="note">Grown-up: the camera picture stays on this phone. Nothing is uploaded. Hold ⚙️ for settings.</div>
@@ -1381,6 +1382,18 @@ $('btnSkipHops').onclick = () => skipHopCalib();
 
 applyLang(); applyVolumes();
 
+// ---------------- "Copy the Bunny" warm-up (separate page: warmup.html, built by build-warmup.sh) ----------------
+// Start screen button goes to the warm-up; its "Let's play!" comes back with ?go=body and one tap starts the body game.
+function warmLabel(){ $('lWarm').textContent = SET.lang === 'ar' ? 'تحمية' : 'WARM-UP'; }
+warmLabel(); $('btnLang').addEventListener('click', warmLabel);
+$('btnWarm').onclick = () => { save(); location.href = 'warmup.html'; };
+if (qs.get('go') === 'body'){
+  const go = document.createElement('div');
+  go.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(255,250,240,.85)';
+  go.innerHTML = '<button class="big green" style="font-size:9vmin;min-height:24vmin;padding:3vmin 8vmin">🏃 ' + (SET.lang === 'ar' ? 'يلّا نلعب!' : "LET'S PLAY!") + '</button>';
+  go.onclick = () => { go.remove(); startBody(); };     // the tap also unlocks sound on iPhone
+  document.body.appendChild(go);
+}
 
 // ---------------- test hooks (used by the headless screenshot tests) ----------------
 window.__game = {G, SET, classifier, scene, startGame, spawnObstacle, spawnItem, setLane, doJump, doDuck, handlePose, beginCalib, showCue, banner, confetti, burst,

@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#8fd3ff">
+<title>Copy the Bunny · Bunny Dash warm-up</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%B0%3C/text%3E%3C/svg%3E">
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#bfe6ff;
+    font-family:"Baloo 2","Arial Rounded MT Bold","Comic Sans MS",system-ui,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent;color:#4a4a6a}
+  #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+  .hidden{display:none!important}
+  #word{position:fixed;left:50%;top:max(1.5vmin,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;z-index:5;pointer-events:none;white-space:nowrap}
+  #word .w{display:block;font-size:15vmin;font-weight:900;line-height:1.05;color:#ff6fa0;letter-spacing:.6vmin;-webkit-text-stroke:1.3vmin #fff;paint-order:stroke fill;
+    filter:drop-shadow(0 1vmin 0 rgba(0,0,0,.12))}
+  #word .s{display:inline-block;margin-top:.6vmin;font-size:4.2vmin;font-weight:800;color:#5b5b7a;background:rgba(255,255,255,.85);border-radius:3vmin;padding:.3vmin 2.4vmin}
+  #word.long .w{font-size:11vmin}
+  #word.pop{animation:pop .45s ease-out}
+  @keyframes pop{0%{transform:translateX(-50%) scale(.3)}70%{transform:translateX(-50%) scale(1.1)}100%{transform:translateX(-50%) scale(1)}}
+  #stars{position:fixed;left:2vmin;top:max(2vmin,env(safe-area-inset-top));background:rgba(255,255,255,.92);border-radius:4vmin;padding:.5vmin 2.6vmin;z-index:6;
+    font-size:7vmin;font-weight:900;color:#f5a400;box-shadow:0 .8vmin 0 rgba(0,0,0,.08);transition:transform .2s}
+  #stars.bump{transform:scale(1.25)}
+  #dots{position:fixed;left:50%;bottom:max(1.5vmin,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:1.2vmin;z-index:5}
+  #dots span{width:6.5vmin;height:6.5vmin;border-radius:50%;background:rgba(255,255,255,.7);font-size:4vmin;line-height:6.5vmin;text-align:center;border:.5vmin solid #fff;opacity:.55}
+  #dots span.now{opacity:1;background:#fff;transform:scale(1.2);border-color:#ff6fa0}
+  #dots span.got{opacity:1;background:#fff3b0;border-color:#ffd23f}
+  .topbar{position:fixed;right:2vmin;top:max(2vmin,env(safe-area-inset-top));display:flex;gap:1.5vmin;z-index:9}
+  .sb{border:none;border-radius:3vmin;background:rgba(255,255,255,.92);font:inherit;font-weight:800;font-size:4.6vmin;min-width:11vmin;min-height:11vmin;cursor:pointer;
+    box-shadow:0 .6vmin 0 rgba(0,0,0,.08);position:relative;overflow:hidden;color:#4a4a6a;padding:0 1.6vmin}
+  .sb .fill{position:absolute;left:0;bottom:0;height:0;width:100%;background:#ffd1e2;z-index:-1}
+  .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vmin;background:rgba(255,250,240,.84);padding:2vmin;text-align:center}
+  h1{margin:0;font-size:12vmin;line-height:1;color:#ff6fa0;text-shadow:0 .7vmin 0 #fff,0 1.4vmin 2vmin rgba(0,0,0,.1)}
+  .big{border:none;border-radius:5vmin;padding:2vmin 5vmin;font:inherit;font-size:5.4vmin;font-weight:800;color:#fff;cursor:pointer;
+    box-shadow:0 1.2vmin 0 rgba(0,0,0,.14);min-height:14vmin;display:inline-flex;align-items:center;gap:2vmin}
+  .big:active{transform:translateY(1vmin);box-shadow:0 .3vmin 0 rgba(0,0,0,.14)}
+  .green{background:#4cc46a}.blue{background:#5aa9f0}.pink{background:#ff6fa0}.gray{background:#a0a3b8}.orange{background:#ff9f43}
+  .btns{display:flex;gap:3vmin;flex-wrap:wrap;justify-content:center}
+  .note{font-size:2.8vmin;color:#7a7a94;max-width:84vw}
+  #hint{position:fixed;left:50%;top:55%;transform:translate(-50%,-50%);z-index:7;background:#fff;border-radius:4vmin;padding:1.4vmin 4vmin;font-size:5vmin;font-weight:900;color:#ff6fa0;
+    box-shadow:0 1vmin 0 rgba(0,0,0,.08);white-space:nowrap}
+  #pip{position:fixed;right:2vmin;bottom:max(2vmin,env(safe-area-inset-bottom));width:20vw;aspect-ratio:16/9;border-radius:2.4vmin;overflow:hidden;z-index:7;border:.6vmin solid #fff;background:#334}
+  #pip video,#pip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  #pip.noflip video,#pip.noflip canvas{transform:none}
+  #parent{position:fixed;inset:0;z-index:20;background:rgba(40,40,60,.45);display:flex;align-items:center;justify-content:center}
+  #parent .panel{background:#fff;border-radius:3vmin;padding:2.5vmin 3.5vmin;max-height:92vh;overflow:auto;font-size:3.2vmin;min-width:60vw}
+  #parent h2{margin:0 0 1.5vmin;font-size:4.5vmin;color:#ff6fa0}
+  .row{display:flex;align-items:center;gap:1.2vmin;margin:1vmin 0;flex-wrap:wrap}
+  .row label{min-width:24vmin;font-weight:800}
+  .pb{border:none;border-radius:2vmin;background:#eef0f7;color:#5b5b7a;font:inherit;font-weight:800;font-size:3vmin;min-height:8vmin;padding:0 2vmin;cursor:pointer}
+  .pb.on{background:#5aa9f0;color:#fff}
+  #rotate{position:fixed;inset:0;z-index:50;background:#fff6e6;display:none;align-items:center;justify-content:center;flex-direction:column;font-size:7vmin;font-weight:900;color:#ff6fa0;text-align:center}
+  @media (orientation:portrait){ #rotate{display:flex} }
+  body.rtl #word .s{direction:rtl}
+  #lyric{position:fixed;left:50%;top:max(2vmin,env(safe-area-inset-top));transform:translateX(-50%);z-index:5;pointer-events:none;text-align:center;width:min(66vw,calc(100vw - 52vmin));
+    font-size:7vmin;font-weight:900;line-height:1.1;-webkit-text-stroke:1vmin #fff;paint-order:stroke fill;filter:drop-shadow(0 .8vmin 0 rgba(0,0,0,.12))}
+  #lyric .note{display:block;font-size:4.2vmin;-webkit-text-stroke:0;color:#7a7a94;filter:none}
+  #lyric span.wd{color:#b9b9cc;transition:color .12s,transform .12s;display:inline-block;margin:0 .8vmin}
+  #lyric span.wd.on{color:#ff6fa0;transform:scale(1.12)}
+  body.rtl #lyric{direction:rtl}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="stars">⭐ <span id="starN">0</span></div>
+<div id="word" class="hidden"><span class="w"></span><span class="s"></span></div>
+<div id="lyric" class="hidden"></div>
+<div id="dots"></div>
+<div id="hint" class="hidden"></div>
+<div class="topbar">
+  <button class="sb" id="btnDid" aria-label="he did it">👍</button>
+  <button class="sb" id="btnMute" aria-label="sound">🔊</button>
+  <button class="sb" id="btnGear" aria-label="grown-ups (hold)"><span class="fill" id="gearFill"></span>⚙️</button>
+</div>
+<div id="pip" class="hidden"><video id="video" playsinline muted autoplay></video><canvas id="skel"></canvas></div>
+
+<div class="screen" id="startScr">
+  <h1 id="tTitle">Copy the Bunny</h1>
+  <div class="note" id="tSub" style="font-size:4vmin;color:#5b5b7a;font-weight:800">Warm-up before Bunny Dash: do the moves like Bunny!</div>
+  <div class="btns">
+    <button class="big green" id="btnStart">🐰 <span id="tStart">START</span></button>
+    <button class="big blue" id="btnNoCam">👀 <span id="tNoCam">WATCH ONLY</span></button>
+    <button class="big orange" id="btnPlay">🏃 <span id="tPlay">GAME</span></button>
+    <button class="big gray" id="btnLang" style="min-width:12vmin;justify-content:center">ع</button>
+  </div>
+  <div class="note" id="tNote">Same set-up as Bunny Dash: phone sideways by the TV, back camera facing him, 2–3 m away, whole body in view. The camera picture stays on this phone. Hold ⚙️ for settings. 👍 = "he did it" (skips a move).</div>
+</div>
+
+<div class="screen hidden" id="endScr">
+  <div style="font-size:18vmin;line-height:1">🏆</div>
+  <h1 id="tDone">You're ready!</h1>
+  <div id="endStars" style="font-size:7vmin;font-weight:900;color:#f5a400"></div>
+  <div class="btns">
+    <button class="big green" id="btnGo">🏃 <span id="tGo">LET'S PLAY!</span></button>
+    <button class="big blue" id="btnAgain">↻ <span id="tAgain">AGAIN</span></button>
+  </div>
+</div>
+
+<div id="parent" class="hidden"><div class="panel">
+  <h2>Grown-ups corner · Copy the Bunny</h2>
+  <div class="row"><label>Body sensitivity</label><span class="grp" data-k="sens"><button class="pb" data-v="low">low</button><button class="pb" data-v="normal">normal</button><button class="pb" data-v="high">high (easiest)</button></span></div>
+  <div class="row"><label>Which camera</label><span class="grp" data-k="cam"><button class="pb" data-v="wide">🔭 back wide 0.5x</button><button class="pb" data-v="back">📷 back normal</button><button class="pb" data-v="front">🤳 front</button></span></div>
+  <div class="row" id="camInfo" style="color:#7a7a94;font-weight:700;font-size:2.6vmin"></div>
+  <div class="row"><label>Camera</label><span class="tog"><button class="pb" data-k="pip">📷 small picture</button><button class="pb" data-k="skel">🦴 dots</button><button class="pb" data-k="flip">⇄ flip left/right</button></span></div>
+  <div class="row"><label>Sound</label><span class="tog"><button class="pb" data-k="music">🎵 music</button><button class="pb" data-k="sound">🔊 sound</button></span></div>
+  <div class="row"><label>Language</label><span class="grp" data-k="lang"><button class="pb" data-v="en">English</button><button class="pb" data-v="ar">العربية</button></span></div>
+  <div class="row"><button class="pb" id="pSkip">⏭ skip this move</button><button class="pb" id="pGame">🏃 go to the game</button><button class="pb" id="pRestart">↻ start again</button><button class="pb on" id="pClose">✓ close</button></div>
+  <div class="row" id="stats" style="color:#7a7a94;font-weight:700;font-size:2.6vmin"></div>
+</div></div>
+<div id="rotate"><div style="font-size:20vmin">📱↻</div><div>Turn the phone sideways</div></div>
+<script>
+// ==CLASSIFIER START==
+// Body-move classifier. Input: MediaPipe pose landmarks (33 points, x/y in 0..1 of the RAW camera image,
+// i.e. NOT mirrored). Output events: {type:'jump'} | {type:'duck', on:bool} | {type:'lane', lane:-1|0|1}
+//                 | {type:'hopcal', event:'peak'|'done', ...}.
+// Camera geometry: browsers hand us the camera picture UN-mirrored for every lens (the selfie "mirror" look is only CSS).
+// Front camera on a phone screen-toward-child, or BACK camera on a phone screen-toward-grown-up: either way the lens LOOKS
+// AT the child, so the child's own left appears on the RIGHT of the raw image (x grows) for both, and lane = -sign(dx).
+// (Only a camera filming the child from BEHIND would swap this; the ⇄ flip setting covers any odd device.)
+//
+// Jump detector (for small hops by a 4-year-old, 3–5 cm):
+//   • One Euro filter on hips, shoulders, nose, ankles and a centre-of-mass y
+//   • Rise is normalised by standing body height (nose-to-ankle, or 2.8× torso) so distance does not matter
+//   • Trigger on upward velocity PLUS a small rise (~3% of body height) AND, when the feet are seen, both
+//     ankles leaving the ground (so a step or a march is not a jump)
+//   • A "small hops" calibration records 2–3 of the child's own hops and lowers the threshold to match
+//   • Short refractory period; a squat or a slow tiptoe is not a jump
+//
+// Tracker: MediaPipe Pose Landmarker (lite, high FPS). See the game file for why this library was chosen.
+function createOneEuro(minCutoff, beta, dcutoff){
+  let xv, dv, primed = false, t0;
+  const alpha = (dt, cut) => { const tau = 1 / (2 * Math.PI * cut); return 1 / (1 + tau / Math.max(dt, 1e-3)); };
+  return {
+    reset(x, t){ xv = x; dv = 0; t0 = t; primed = x != null; },
+    filter(x, t){
+      if (x == null || !isFinite(x)) return xv;
+      if (!primed || t0 == null){ xv = x; dv = 0; t0 = t; primed = true; return x; }
+      const dt = Math.max(1 / 120, Math.min(0.12, (t - t0) / 1000));
+      // a long gap: snap, don't spike
+      if ((t - t0) / 1000 > 0.15){ xv = x; dv = 0; t0 = t; return x; }
+      t0 = t;
+      const dx = (x - xv) / dt;
+      const ad = alpha(dt, dcutoff == null ? 1 : dcutoff);
+      dv = dv + ad * (dx - dv);
+      const cut = (minCutoff == null ? 1.4 : minCutoff) + (beta == null ? 0.4 : beta) * Math.abs(dv);
+      const ax = alpha(dt, cut);
+      xv = xv + ax * (x - xv);
+      return xv;
+    },
+    value(){ return xv; },
+    vel(){ return dv; },               // image-y units per second (down is +)
+    get ready(){ return primed; }
+  };
+}
+function createMoveClassifier(opts){
+  const o = Object.assign({sensitivity:'normal', flip:false, minVis:0.35, footVis:0.3}, opts || {});
+  const SENS = {low:1.35, normal:1, high:0.72};
+  const st = {base:null, calib:[], state:'idle', zone:0, cand:0, candN:0, duckN:0, upN:0,
+              lastJump:-1e9, airEnd:-1e9, hist:[], lastSeen:-1e9, last:null,
+              hopThresh:null, hopVel:null, hopPeaks:[], hopOn:false, hop:null,
+              filt:null, riseHist:[], pend:0, rawCom:[], rawHip:[], rawSh:[]};
+  const k = () => SENS[o.sensitivity] || 1;
+  function mkFilt(){
+    // Responsive One Euro: higher beta = less lag on a quick hop, minCutoff smooths standing jitter
+    const f = () => createOneEuro(1.5, 0.45, 1.0);
+    return {hip:f(), sh:f(), nose:f(), ank:f(), com:f()};
+  }
+  function visOf(lm, i){ return lm[i] ? (lm[i].visibility ?? 1) : 0; }
+  function feat(lm){
+    if (!lm || lm.length < 29) return null;
+    const vis = i => visOf(lm, i);
+    const v = i => vis(i) > o.minVis;
+    if (!(v(11) && v(12) && v(23) && v(24))) return null;
+    const sh = (lm[11].y + lm[12].y) / 2, hip = (lm[23].y + lm[24].y) / 2;
+    const cx = (lm[11].x + lm[12].x + lm[23].x + lm[24].x) / 4;
+    const torso = Math.abs(hip - sh);
+    if (torso < 0.02) return null;                         // far child on the ultra-wide lens can be ~0.05 tall
+    const fv = i => vis(i) > o.footVis;
+    const footY = [27, 28, 29, 30, 31, 32].filter(fv).map(i => lm[i].y);
+    const feet = (fv(27) || fv(28)) && footY.length >= 2 && Math.max(...footY) < 0.99;
+    const head = [0, 1, 4, 7, 8].some(i => fv(i) && lm[i].y > 0.01);
+    const nose = v(0) ? lm[0].y : (fv(1) ? lm[1].y : sh - torso * 0.5);
+    const ankL = fv(27) ? lm[27].y : (fv(29) ? lm[29].y : (fv(31) ? lm[31].y : null));
+    const ankR = fv(28) ? lm[28].y : (fv(30) ? lm[30].y : (fv(32) ? lm[32].y : null));
+    const ank = ankL != null && ankR != null ? (ankL + ankR) / 2 : (ankL != null ? ankL : ankR);
+    const headY = Math.min(...[0, 1, 2, 4, 5].filter(i => vis(i) > o.footVis).map(i => lm[i].y), nose);
+    const footLo = footY.length ? Math.max(...footY) : ank;
+    const bodyH = (head && feet && footLo != null) ? Math.max(0.05, footLo - headY) : Math.max(0.05, torso * 2.8);
+    // centre-of-mass proxy: hips carry most of the weight, ankles help confirm a hop
+    let comW = 0, comS = 0;
+    const add = (y, w) => { if (y != null){ comS += y * w; comW += w; } };
+    add(hip, 0.5); add(sh, 0.25); add(nose, 0.15); add(ank, feet ? 0.1 : 0);
+    const com = comW ? comS / comW : hip;
+    // full-body bounding box from every visible point
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0, n = 0;
+    for (let i = 0; i < lm.length; i++){ const q = lm[i]; if (!q || vis(i) <= o.footVis) continue; n++;
+      if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x; if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y; }
+    return {sh, hip, cx, torso, full: feet && head, box:{x0, y0, x1, y1, n},
+            nose, ank, ankL, ankR, bodyH, com, feetVis: !!(feet && ank != null)};
+  }
+  function thresh(){
+    const s = k();
+    const disp = (st.hopThresh != null ? st.hopThresh : 0.030) * s;
+    const vel  = (st.hopVel    != null ? st.hopVel    : 0.17)  * s;
+    return {
+      disp: Math.max(0.016, disp),          // fraction of standing body height (~3 cm on a 105 cm child)
+      vel:  Math.max(0.10, vel),            // body-heights per second
+      ank:  Math.max(0.016, (st.hopThresh != null ? st.hopThresh : 0.030) * 0.80 * s)
+    };
+  }
+  function resetFilt(b, t){
+    st.filt = mkFilt();
+    if (!b) return;
+    const t0 = t == null ? 0 : t;
+    st.filt.hip.reset(b.hip, t0); st.filt.sh.reset(b.sh, t0);
+    st.filt.nose.reset(b.nose != null ? b.nose : b.sh, t0);
+    st.filt.ank.reset(b.ank != null ? b.ank : b.hip + b.torso, t0);
+    st.filt.com.reset(b.com != null ? b.com : b.hip, t0);
+  }
+  // ---- stand-still calibration ----
+  function addCalibFrame(lm, t){
+    const f = feat(lm);
+    if (!f) return {seen:false, full:false, inBox:false};
+    st.calib.push(Object.assign({t}, f));
+    while (st.calib.length && t - st.calib[0].t > 1500) st.calib.shift();
+    const inBox = f.cx > 0.28 && f.cx < 0.72;
+    return {seen:true, full:f.full, inBox};
+  }
+  function calibrate(){
+    const s = st.calib;
+    if (s.length < 8) return false;
+    const avg = key => { const xs = s.map(b => b[key]).filter(v => v != null); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+    const torso = Math.max(avg('torso'), 0.025);
+    const ys = s.map(q => q.hip), spread = Math.max(...ys) - Math.min(...ys);
+    if (spread > 0.3 * torso) return false;               // was moving: try again
+    const bodyH = Math.max(avg('bodyH') || torso * 2.8, 0.05);
+    st.base = {sh:avg('sh'), hip:avg('hip'), cx:avg('cx'), torso, bodyH,
+               nose:avg('nose'), ank:avg('ank'), ankL:avg('ankL'), ankR:avg('ankR'), com:avg('com') != null ? avg('com') : avg('hip')};
+    st.state = 'idle'; st.zone = 0; st.cand = 0; st.candN = 0; st.hist = []; st.calib = [];
+    st.riseHist = []; st.pend = 0; st.duckN = 0; st.upN = 0; st.rawCom = []; st.rawHip = []; st.rawSh = [];
+    resetFilt(st.base, s[s.length - 1].t);
+    return true;
+  }
+  function resetCalib(){ st.base = null; st.calib = []; st.hopOn = false; st.hop = null; st.pend = 0; st.riseHist = []; st.filt = null; }
+  // ---- small-hop calibration (2–3 of the child's own jumps) ----
+  function startHopCalib(t){
+    if (!st.base) return false;
+    st.hopOn = true;
+    st.hop = {peaks:[], t0: t == null ? 0 : t, lastPeak:-1e9, up:false, peak:0, peakVel:0};
+    st.state = 'idle'; st.pend = 0;
+    return true;
+  }
+  function applyHopPeaks(peaks){
+    if (!peaks || peaks.length < 2) return false;
+    const disps = peaks.map(p => p.disp).sort((a, b) => a - b);
+    const vels  = peaks.map(p => p.vel).sort((a, b) => a - b);
+    // a little under the smallest hop, so the next one still counts, but above jitter
+    st.hopThresh = Math.max(0.018, Math.min(0.07, disps[0] * 0.55));
+    st.hopVel    = Math.max(0.10,  Math.min(0.5,  vels[0]  * 0.45));
+    st.hopPeaks  = peaks.slice();
+    return true;
+  }
+  function finishHopCalib(){
+    const hops = st.hop ? st.hop.peaks : [];
+    st.hopOn = false;
+    const ok = applyHopPeaks(hops);
+    st.hop = null;
+    return {ok, n:hops.length, peaks:hops, thresh:st.hopThresh, vel:st.hopVel};
+  }
+  function clearHopCalib(){ st.hopThresh = null; st.hopVel = null; st.hopPeaks = []; st.hopOn = false; st.hop = null; }
+  function noteHopPeak(disp, vel, t){
+    const h = st.hop; if (!h || t - h.lastPeak < 350) return null;
+    const p = {disp, vel, t}; h.peaks.push(p); h.lastPeak = t; h.up = false; h.peak = 0; h.peakVel = 0;
+    const ev = [{type:'hopcal', event:'peak', n:h.peaks.length, peak:p}];
+    if (h.peaks.length >= 3) ev.push(Object.assign({type:'hopcal', event:'done'}, finishHopCalib()));
+    return ev;
+  }
+
+  // ---- live ----
+  function update(lm, t){
+    const ev = [];
+    if (!st.base) return ev;
+    const f = feat(lm);
+    if (!f){
+      if (t - st.lastSeen > 1000){                         // lost the child: release held moves
+        if (st.state === 'duck') ev.push({type:'duck', on:false});
+        st.state = 'idle'; st.hist = []; st.duckN = 0; st.upN = 0; st.pend = 0; st.riseHist = [];
+      }
+      return ev;
+    }
+    st.lastSeen = t;
+    const b = st.base, s = k(), th = thresh();
+    if (!st.filt) resetFilt(b, t);
+    const hip = st.filt.hip.filter(f.hip, t);
+    const sh  = st.filt.sh.filter(f.sh, t);
+    const nose = st.filt.nose.filter(f.nose, t);
+    const ank  = f.ank != null ? st.filt.ank.filter(f.ank, t) : (st.filt.ank.value() != null ? st.filt.ank.value() : null);
+    const com  = st.filt.com.filter(f.com, t);
+    const bodyH = Math.max(b.bodyH || 0, f.bodyH, b.torso * 2.5, 0.05);
+    // low-lag 3-point median of the raw points (One Euro is a little late on a 150 ms hop)
+    const push3 = (arr, x) => { arr.push(x); if (arr.length > 3) arr.shift(); const s = arr.slice().sort((a, b) => a - b); return s[s.length >> 1]; };
+    const comMed = push3(st.rawCom, f.com);
+    const hipMed = push3(st.rawHip, f.hip);
+    const shMed  = push3(st.rawSh,  f.sh);
+    const riseRaw  = (b.com - comMed) / bodyH;
+    const riseHipR = (b.hip - hipMed) / bodyH;
+    const riseShR  = (b.sh  - shMed)  / bodyH;
+    // + = up, as a fraction of standing body height (distance-independent)
+    // take the more responsive of the filtered and the median-raw rise
+    const riseCom = Math.max((b.com - com) / bodyH, riseRaw);
+    const riseHipH = Math.max((b.hip - hip) / bodyH, riseHipR);
+    const riseShH  = Math.max((b.sh  - sh)  / bodyH, riseShR);
+    const riseAnk  = (ank != null && b.ank != null) ? (b.ank - ank) / bodyH : null;
+    const riseL    = (f.ankL != null && b.ankL != null) ? (b.ankL - f.ankL) / bodyH : null;
+    const riseR    = (f.ankR != null && b.ankR != null) ? (b.ankR - f.ankR) / bodyH : null;
+    const velCom = st.filt.com.ready ? (-st.filt.com.vel() / bodyH) : 0;   // + = up, body-heights / s
+    // also a short raw window (low lag) in case the filter is a frame behind a tiny hop
+    st.hist.push({t, hip, sh, com, ank, rise:riseCom, vel:velCom});
+    while (st.hist.length && t - st.hist[0].t > 280) st.hist.shift();
+    const older = st.hist.find(q => t - q.t >= 80) || st.hist[0];
+    const rawVel = older && (t - older.t) > 40 ? (older.com - com) / bodyH / ((t - older.t) / 1000) : velCom;
+    const vel = Math.max(velCom, rawVel * 0.85);
+    // both ankles off the floor? (the cleanest "this is a hop, not a step")
+    // BOTH feet must be off the ground. Mid-ankle average would treat a march (one foot up) as a hop.
+    const flight = !!(f.feetVis && riseL != null && riseR != null && riseL > th.ank && riseR > th.ank && riseCom > th.disp * 0.80);
+    // classic torso units, used by duck / lane / the on-screen debug line
+    const riseHip = (b.hip - hip) / b.torso, riseSh = (b.sh - sh) / b.torso;
+    const dropSh = -riseSh, dropHip = -riseHip;
+    let dx = (f.cx - b.cx) / b.torso; if (o.flip) dx = -dx;
+    st.last = {riseHip, riseSh, rise:riseCom, vel, dx, zone:st.zone, state:st.state,
+               flight, disp:riseCom, thresh:th.disp, ank:riseAnk};
+
+    // ----- hop calibration (record peaks, do not fire game jumps) -----
+    if (st.hopOn && st.hop){
+      const h = st.hop;
+      if (t - h.t0 > 12000 && h.peaks.length >= 2){ ev.push(Object.assign({type:'hopcal', event:'done'}, finishHopCalib())); return ev; }
+      if (t - h.t0 > 14000){ ev.push(Object.assign({type:'hopcal', event:'done'}, finishHopCalib())); return ev; }
+      if (riseCom > Math.min(0.016, th.disp * 0.7) && vel > 0.05){
+        if (!h.up){ h.up = true; h.peak = riseCom; h.peakVel = vel; }
+        else { if (riseCom > h.peak) h.peak = riseCom; if (vel > h.peakVel) h.peakVel = vel; }
+      } else if (h.up && riseCom < h.peak * 0.5){
+        const more = noteHopPeak(h.peak, h.peakVel, t);
+        if (more) ev.push(...more);
+      }
+      return ev;
+    }
+
+    // ----- jumps -----
+    // Need a rise above the STANDING baseline (so standing up from a squat does not count)
+    // plus either a quick upward velocity, or both feet clearly off the ground.
+    const bothRise = riseHipH > th.disp * 0.45 && riseShH > th.disp * 0.35;
+    // when the feet are visible, BOTH must leave the ground — that is what separates a hop from a march or a step
+    const strong = riseCom > th.disp && vel > th.vel && bothRise && (!f.feetVis || flight);
+    const hopped = flight && riseCom > th.disp * 0.9 && vel > th.vel * 0.7 && bothRise;
+    if (st.state !== 'duck'){
+      if (st.state === 'idle' || st.state === 'air'){
+        if ((st.state === 'idle' || t - st.lastJump > 500) && (strong || hopped) && t - st.lastJump > 500){
+          // one extra confirming frame unless the feet are clearly off the ground (keeps latency to ~1 frame)
+          if (hopped || ++st.pend >= 2 || riseCom > th.disp * 1.25){
+            st.state = 'air'; st.lastJump = t; st.pend = 0; ev.push({type:'jump'});
+          }
+        } else if (st.state === 'idle') st.pend = (strong || hopped) ? st.pend : 0;
+      }
+      if (st.state === 'air' && t - st.lastJump > 200 && (riseCom < th.disp * 0.45 || t - st.lastJump > 1200)){
+        st.state = 'idle'; st.airEnd = t; st.pend = 0;
+      }
+    }
+
+    // ----- duck (unchanged idea: a real squat, not a 1–2 cm hop-countermovement) -----
+    if (st.state === 'idle'){
+      if (dropSh > 0.38 * s && (dropHip > 0.12 * s || dropSh > 0.65 * s) && t - st.airEnd > 400 && t - st.lastJump > 400){
+        if (++st.duckN >= 2){ st.state = 'duck'; st.duckN = 0; st.upN = 0; ev.push({type:'duck', on:true}); }
+      } else st.duckN = 0;
+    } else if (st.state === 'duck'){
+      if (dropSh < 0.2 * s){ if (++st.upN >= 2){ st.state = 'idle'; st.upN = 0; ev.push({type:'duck', on:false}); } }
+      else st.upN = 0;
+    }
+
+    // sideways: zone with hysteresis + 2-frame debounce
+    const enter = 0.6 * s, exit = 0.35 * s;
+    let want = st.zone;
+    if (st.zone === 0){ if (dx > enter) want = -1; else if (dx < -enter) want = 1; }
+    else {
+      const away = st.zone === -1 ? dx : -dx;              // how far toward the current side
+      if (away < -enter) want = -st.zone;                  // jumped straight to the other side
+      else if (away < exit) want = 0;
+    }
+    if (want !== st.zone){
+      if (st.cand === want) st.candN++; else { st.cand = want; st.candN = 1; }
+      if (st.candN >= 2){ st.zone = want; st.candN = 0; ev.push({type:'lane', lane:want}); }
+    } else { st.cand = st.zone; st.candN = 0; }
+
+    // slowly follow the child if they drift closer/farther (only when standing still in the middle)
+    if (st.state === 'idle' && st.zone === 0 && Math.abs(riseCom) < th.disp * 0.5 && Math.abs(vel) < th.vel * 0.5 && Math.abs(dx) < 0.25){
+      b.hip += (f.hip - b.hip) * 0.02; b.sh += (f.sh - b.sh) * 0.02; b.torso += (f.torso - b.torso) * 0.02;
+      b.cx += (f.cx - b.cx) * 0.01;
+      if (f.com != null) b.com += (f.com - b.com) * 0.02;
+      if (f.nose != null && b.nose != null) b.nose += (f.nose - b.nose) * 0.02;
+      if (f.ank != null && b.ank != null) b.ank += (f.ank - b.ank) * 0.02;
+      if (f.ankL != null && b.ankL != null) b.ankL += (f.ankL - b.ankL) * 0.02;
+      if (f.ankR != null && b.ankR != null) b.ankR += (f.ankR - b.ankR) * 0.02;
+      if (f.bodyH) b.bodyH += (f.bodyH - b.bodyH) * 0.02;
+    }
+    return ev;
+  }
+  return {
+    feat, addCalibFrame, calibrate, resetCalib, update,
+    startHopCalib, finishHopCalib, clearHopCalib, applyHopPeaks,
+    set(opt){ Object.assign(o, opt); },
+    get calibrated(){ return !!st.base; },
+    get base(){ return st.base; },
+    get zone(){ return st.zone; },
+    get state(){ return st.state; },
+    get debug(){ return st.last; },
+    get opts(){ return o; },
+    get hopOn(){ return st.hopOn; },
+    get hopThresh(){ return st.hopThresh; },
+    get hopPeaks(){ return st.hopPeaks; },
+    hopStatus(){ return st.hopOn && st.hop ? {n:st.hop.peaks.length, t:st.hop.t0, peaks:st.hop.peaks} : {n:(st.hopPeaks || []).length, thresh:st.hopThresh}; },
+    zoneEdges(){ // raw-image x where the left/right zones start (for the picture-in-picture guide)
+      if (!st.base) return null; const e = 0.6 * k() * st.base.torso;
+      return {center:st.base.cx, a:st.base.cx - e, b:st.base.cx + e};
+    }
+  };
+}
+if (typeof module !== 'undefined') module.exports = {createMoveClassifier, createOneEuro};
+// ==CLASSIFIER END==
+</script>
+<script>
+// ==WARMUP MOVES START==
+// "Copy the Bunny" warm-up: the shared 2D rig (bunny demo + Minu's avatar), the move list, and the move checker.
+// Rig space: body units (standing torso = 1, from hip middle to shoulder middle), origin = hip middle, y grows DOWN,
+// x is MIRROR space (what the TV shows): landmark 11 (child's own left shoulder) is on the SCREEN-LEFT, like a mirror.
+// Landmarks come from MediaPipe Pose (33 points, raw camera picture, not mirrored). Checks use raw coords + body size.
+(function(root){
+const J = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+const P = (o) => o;
+const STAND = P({0:[0,-1.5], 11:[-.42,-1], 12:[.42,-1], 13:[-.52,-.5], 14:[.52,-.5], 15:[-.56,-.05], 16:[.56,-.05],
+  23:[-.22,0], 24:[.22,0], 25:[-.24,.72], 26:[.24,.72], 27:[-.26,1.42], 28:[.26,1.42]});
+const arms = (base, e1, w1, e2, w2) => Object.assign({}, base, {13:e1, 15:w1, 14:e2 || [-e1[0], e1[1]], 16:w2 || [-w1[0], w1[1]]});
+const UP = arms(STAND, [-.62,-1.62], [-.72,-2.2]);
+const HALFUP = arms(STAND, [-.78,-1.1], [-1.0,-1.45]);
+const HEAD = arms(STAND, [-.86,-1.48], [-.27,-1.82]);
+const SHOULD = arms(STAND, [-.68,-.5], [-.36,-.98]);
+const CLAP_A = arms(STAND, [-.6,-.68], [-.07,-1.16]);
+const CLAP_B = arms(STAND, [-.68,-.66], [-.34,-1.22]);
+const WAVE_A = arms(STAND, [-.52,-.5], [-.56,-.05], [.74,-1.25], [.95,-1.85]);
+const WAVE_B = arms(STAND, [-.52,-.5], [-.56,-.05], [.74,-1.25], [.55,-1.95]);
+const bend = (dy, wr, el) => Object.assign({}, STAND, {0:[0,-1.5+dy], 11:[-.42,-1+dy], 12:[.42,-1+dy],
+  13:[-el[0]*-1, el[1]], 14:[el[0]*-1*-1, el[1]], 15:[-wr[0]*-1, wr[1]], 16:[wr[0], wr[1]], 25:[-.27,.7], 26:[.27,.7]});
+const KNEES = (() => { const p = bend(.45, [.3,.62], [.46,.1]); p[13] = [-.46,.1]; p[14] = [.46,.1]; p[15] = [-.3,.62]; p[16] = [.3,.62]; return p; })();
+const TOES = (() => { const p = bend(.85, [.3,1.32], [.42,.6]); p[13] = [-.42,.6]; p[14] = [.42,.6]; p[15] = [-.3,1.32]; p[16] = [.3,1.32]; p[25] = [-.3,.66]; p[26] = [.3,.66]; return p; })();
+const CROUCH = (() => { const p = {}; for (const j of J) p[j] = STAND[j].slice(); for (const j of [0, 11, 12, 13, 14, 15, 16, 23, 24]) p[j][1] += .18;
+  p[25] = [-.36,.78]; p[26] = [.36,.78]; p[13] = [-.6,-.3]; p[14] = [.6,-.3]; p[15] = [-.75,.05]; p[16] = [.75,.05]; return p; })();
+const AIR = arms(STAND, [-.7,-1.2], [-.9,-1.6]);
+
+const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
+function mix(a, b, t){ t = ease(t); const o = {}; for (const j of J) o[j] = [a[j][0] + (b[j][0] - a[j][0]) * t, a[j][1] + (b[j][1] - a[j][1]) * t]; return o; }
+// keyframes: [[time, pose, {ox, oy, sx}], ...]; looped over the last time
+function track(keys, t){
+  const T = keys[keys.length - 1][0]; t = ((t % T) + T) % T;
+  let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const [t0, p0, m0 = {}] = keys[i], [t1, p1, m1 = {}] = keys[i + 1], u = (t - t0) / Math.max(1e-6, t1 - t0), e = ease(u);
+  const g = (k, d) => (m0[k] ?? d) + ((m1[k] ?? d) - (m0[k] ?? d)) * e;
+  return {pose:mix(p0, p1, u), ox:g('ox', 0), oy:g('oy', 0), sx:g('sx', 1)};
+}
+// one hop: crouch, fly (arc), land, crouch, stand. dx = sideways distance in body units (screen-left negative)
+function hopKeys(t0, dx0, dx1){
+  return [[t0, STAND, {ox:dx0}], [t0 + .25, CROUCH, {ox:dx0}], [t0 + .45, AIR, {ox:(dx0 + dx1) / 2, oy:-.75}], [t0 + .65, CROUCH, {ox:dx1}], [t0 + .9, STAND, {ox:dx1}]];
+}
+// the entrance: Bunny hops in from off the screen (left) to the middle of its stage, then waves
+function enterKeys(){
+  const k = []; const n = 4, from = -7, step = -from / n, T = .62;
+  for (let i = 0; i < n; i++){ const x0 = from + i * step, x1 = x0 + step, t = i * T;
+    if (i === 0) k.push([0, STAND, {ox:x0}]);
+    k.push([t + .14, CROUCH, {ox:x0}], [t + .32, AIR, {ox:(x0 + x1) / 2, oy:-.8}], [t + .5, CROUCH, {ox:x1}], [t + T, STAND, {ox:x1}]); }
+  const e = n * T; k.push([e + .3, WAVE_A], [e + .6, WAVE_B], [e + .9, WAVE_A], [e + 1.2, WAVE_B], [e + 60, WAVE_B]);
+  return k;
+}
+const DEMOS = {
+  enter: enterKeys(),
+  leftright: [...hopKeys(0, 0, -1.7), ...hopKeys(.9, -1.7, 1.7).slice(1), ...hopKeys(1.8, 1.7, 0).slice(1), [2.7, STAND]],
+  hello: [[0, WAVE_A], [.35, WAVE_B], [.7, WAVE_A], [1.05, WAVE_B], [1.4, WAVE_A], [1.75, STAND], [2.4, STAND]],
+  up:    [[0, STAND], [.5, UP], [1.0, UP], [1.15, arms(UP, [-.6,-1.6], [-.82,-2.15])], [1.3, UP], [1.45, arms(UP, [-.6,-1.6], [-.82,-2.15])], [1.6, UP], [2.6, UP], [3.1, STAND], [3.4, STAND]],
+  down:  [[0, UP], [.4, UP], [1.0, STAND], [1.15, arms(STAND, [-.5,-.5], [-.5,-.02])], [1.3, STAND], [2.4, STAND], [2.8, UP], [3.0, UP]],
+  jump:  [...hopKeys(0, 0, 0), ...hopKeys(.9, 0, 0).slice(1), [2.5, STAND]],
+  left:  [...hopKeys(0, 0, -1.7), [1.9, STAND, {ox:-1.7}], [2.3, STAND, {ox:-1.7}], [2.9, STAND, {ox:0}], [3.2, STAND, {ox:0}]],
+  right: [...hopKeys(0, 0, 1.7), [1.9, STAND, {ox:1.7}], [2.3, STAND, {ox:1.7}], [2.9, STAND, {ox:0}], [3.2, STAND, {ox:0}]],
+  turn:  [[0, STAND, {sx:1}], [.5, HALFUP, {sx:.2}], [.9, HALFUP, {sx:-1}], [1.3, HALFUP, {sx:-.2}], [1.8, STAND, {sx:1}], [2.8, STAND, {sx:1}]],
+  head:  [[0, STAND], [.5, HEAD], [1.6, HEAD], [1.75, arms(HEAD, [-.86,-1.5], [-.3,-1.86])], [1.9, HEAD], [2.6, HEAD], [3.0, STAND], [3.2, STAND]],
+  shoulders: [[0, STAND], [.5, SHOULD], [2.6, SHOULD], [3.0, STAND], [3.2, STAND]],
+  knees: [[0, STAND], [.6, KNEES], [2.6, KNEES], [3.1, STAND], [3.3, STAND]],
+  toes:  [[0, STAND], [.7, TOES], [2.6, TOES], [3.2, STAND], [3.4, STAND]],
+  song:  [[0, STAND], [.35, HEAD], [.7, HEAD], [1.05, SHOULD], [1.4, SHOULD], [1.8, KNEES], [2.2, KNEES], [2.65, TOES], [3.1, TOES], [3.6, STAND], [3.8, STAND]],
+  clap:  [[0, CLAP_B], [.18, CLAP_A], [.36, CLAP_B], [.54, CLAP_A], [.72, CLAP_B], [.9, CLAP_A], [1.08, CLAP_B], [1.4, UP], [1.9, UP], [2.2, CLAP_B]],
+  idle:  [[0, STAND, {oy:0}], [.6, STAND, {oy:.03}], [1.2, STAND, {oy:0}]],
+  dance: [[0, UP, {ox:-.3}], [.4, HALFUP, {ox:.3}], [.8, UP, {ox:-.3}], [1.2, CLAP_A, {ox:0, oy:-.3}], [1.6, UP, {ox:-.3}]],
+};
+// the "hold" pose of each move (used by tests to build synthetic people)
+const HOLD = {up:UP, down:STAND, head:HEAD, shoulders:SHOULD, knees:KNEES, toes:TOES, stand:STAND, crouch:CROUCH, air:AIR};
+function demo(name, t){ return track(DEMOS[name] || DEMOS.idle, t); }
+function demoLength(name){ const k = DEMOS[name] || DEMOS.idle; return k[k.length - 1][0]; }
+
+// The routine (8-10 moves). kind: hold = keep the pose ~0.5 s; event = a jump / side jump / turn.
+const ROUTINE = [   // the owner's order first: jump, left, right, hands on head, hands up, hands down; then turn and the song
+  {id:'jump',      kind:'event', en:'JUMP',        ar:'انط',        icon:'⬆️'},
+  {id:'left',      kind:'event', en:'LEFT',        ar:'شمال',       icon:'⬅️'},
+  {id:'right',     kind:'event', en:'RIGHT',       ar:'يمين',       icon:'➡️'},
+  {id:'head',      kind:'hold',  en:'HANDS ON HEAD', ar:'إيدين عالراس', icon:'🙆', say:'onhead'},
+  {id:'up',        kind:'hold',  en:'HANDS UP',    ar:'إيدين لفوق', icon:'🙌'},
+  {id:'down',      kind:'hold',  en:'HANDS DOWN',  ar:'إيدين لتحت', icon:'👇'},
+  {id:'turn',      kind:'event', en:'TURN AROUND', ar:'لف',         icon:'🔄'},
+  {id:'head',      kind:'hold',  en:'HEAD',        ar:'راس',        icon:'🙆', song:true},
+  {id:'shoulders', kind:'hold',  en:'SHOULDERS',   ar:'كتاف',       icon:'🤷'},
+  {id:'knees',     kind:'hold',  en:'KNEES',       ar:'ركب',        icon:'🦵'},
+  {id:'toes',      kind:'hold',  en:'TOES',        ar:'أصابع',      icon:'🦶'},
+];
+
+// ---------- landmarks <-> rig ----------
+// build a full 33-point MediaPipe-like person from a rig pose (for tests and the demo). cx, cy = hip middle in the RAW picture,
+// scale = torso length in picture units. mirror=true: rig x is screen (mirror) space, so raw x = cx - x*scale.
+function rigToLandmarks(r, o){
+  o = Object.assign({cx:.5, cy:.55, scale:.18, vis:.95, ar:1}, o || {});
+  const pose = r.pose || r, sx = r.sx ?? 1, ox = r.ox || 0, oy = r.oy || 0;
+  const pt = (x, y, v) => ({x:o.cx - ((x * sx) + ox) * o.scale / o.ar, y:o.cy + (y + oy) * o.scale, z:0, visibility:v ?? o.vis});
+  const lm = new Array(33);
+  for (const j of J) lm[j] = pt(pose[j][0], pose[j][1]);
+  const n = pose[0], back = sx < 0, fv = back ? .15 : o.vis;     // the face is hidden when turned away
+  lm[0].visibility = fv;
+  const face = {1:[-.05,-.07], 2:[-.09,-.07], 3:[-.13,-.07], 4:[.05,-.07], 5:[.09,-.07], 6:[.13,-.07], 7:[-.21,-.02], 8:[.21,-.02], 9:[-.06,.08], 10:[.06,.08]};
+  for (const k in face) lm[k] = pt(n[0] + face[k][0], n[1] + face[k][1], (k == 7 || k == 8) ? o.vis : fv);
+  const hand = (w, e, a, b, c) => { const dx = pose[w][0] - pose[e][0], dy = pose[w][1] - pose[e][1], L = Math.hypot(dx, dy) || 1;
+    lm[a] = pt(pose[w][0] + dx / L * .1, pose[w][1] + dy / L * .1); lm[b] = pt(pose[w][0] + dx / L * .14, pose[w][1] + dy / L * .14); lm[c] = pt(pose[w][0] + dx / L * .07, pose[w][1] + dy / L * .07); };
+  hand(15, 13, 17, 19, 21); hand(16, 14, 18, 20, 22);
+  lm[29] = pt(pose[27][0], pose[27][1] + .07); lm[30] = pt(pose[28][0], pose[28][1] + .07);
+  lm[31] = pt(pose[27][0] - .1, pose[27][1] + .12); lm[32] = pt(pose[28][0] + .1, pose[28][1] + .12);
+  return lm;
+}
+
+// ---------- the checker ----------
+// sens: low (strict) / normal / high (very forgiving). Same words as the runner's Body sensitivity.
+function createWarmupChecker(opts){
+  const o = Object.assign({sensitivity:'normal', minVis:.2, holdMs:500, graceMs:180}, opts || {});
+  const K = {low:1.25, normal:1, high:.75};
+  const k = () => K[o.sensitivity] || 1;
+  const st = {move:null, t0:0, holdStart:-1, lastTrue:-1e9, done:false, progress:0, torsoHist:[], shwHist:[], sawAway:0, frontSince:-1,
+              lostSince:-1, jumpHist:[], why:'', count:0};
+  const vis = (lm, i) => lm && lm[i] ? (lm[i].visibility ?? 1) : 0;
+  const ok = (lm, i) => vis(lm, i) > o.minVis;
+  const mid = (a, b) => ({x:(a.x + b.x) / 2, y:(a.y + b.y) / 2});
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  // body size: the standing torso (recent high value), so bending forward does not shrink it
+  function size(lm, t, base){
+    const sh = mid(lm[11], lm[12]), hp = mid(lm[23], lm[24]), tor = d(sh, hp);
+    st.torsoHist.push({t, v:tor}); while (st.torsoHist.length && t - st.torsoHist[0].t > 3000) st.torsoHist.shift();
+    const s = st.torsoHist.map(q => q.v).sort((a, b) => a - b), p90 = s[Math.floor(s.length * .9)] || tor;
+    return Math.max(.02, p90, base && base.torso ? base.torso * .9 : 0);
+  }
+  function count(arr){ return arr.filter(Boolean).length; }
+  function needHands(){ return o.sensitivity === 'high' ? 1 : 2; }
+  function needTouch(){ return o.sensitivity === 'low' ? 2 : 1; }
+  // pose tests: return true/false for this frame
+  function test(id, lm, S){
+    const sh = mid(lm[11], lm[12]), hp = mid(lm[23], lm[24]);
+    const wr = [15, 16].filter(i => ok(lm, i)).map(i => lm[i]);
+    const kk = k();
+    // head centre: between the ears (or the nose), a little up
+    const ears = [7, 8].filter(i => ok(lm, i)).map(i => lm[i]);
+    const hc = ears.length === 2 ? mid(ears[0], ears[1]) : ok(lm, 0) ? lm[0] : {x:sh.x, y:sh.y - .55 * S};
+    const head = {x:hc.x, y:hc.y - .08 * S};
+    switch (id){
+      case 'up':   return count(wr.map(w => w.y < sh.y - .7 * S * kk)) >= needHands();
+      case 'down': return count([15, 16].map(i => ok(lm, i) && lm[i].y > sh.y + .55 * S * kk)) >= needHands();
+      case 'head': return count(wr.map(w => d(w, head) < .62 * S / kk && w.y < sh.y - .2 * S)) >= needTouch();
+      case 'shoulders': {
+        const near = w => Math.min(d(w, lm[11]), d(w, lm[12])) < .42 * S / kk && w.y > head.y + .3 * S && w.y < sh.y + .45 * S;
+        return count(wr.map(near)) >= needTouch();
+      }
+      case 'knees': {
+        const kn = [25, 26].filter(i => ok(lm, i)).map(i => lm[i]); if (!kn.length) return false;
+        const kneeY = kn.reduce((a, q) => a + q.y, 0) / kn.length;
+        const an = [27, 28].filter(i => ok(lm, i)).map(i => lm[i]);
+        const shin = an.length ? Math.max(.25 * S, an.reduce((a, q) => a + q.y, 0) / an.length - kneeY) : .7 * S;
+        const near = w => w.y > kneeY - .45 * S / kk && w.y < kneeY + .4 * shin && Math.min(...kn.map(q => Math.abs(q.x - w.x))) < .6 * S / kk;
+        return count(wr.map(near)) >= needTouch();
+      }
+      case 'toes': {
+        const kn = [25, 26].filter(i => ok(lm, i)).map(i => lm[i]); if (!kn.length) return false;
+        const kneeY = kn.reduce((a, q) => a + q.y, 0) / kn.length;
+        const an = [27, 28, 29, 30, 31, 32].filter(i => ok(lm, i)).map(i => lm[i]);
+        const ankY = an.length ? an.reduce((a, q) => a + q.y, 0) / an.length : kneeY + .7 * S;
+        const near = w => w.y > kneeY + Math.max(.15 * S, .45 * (ankY - kneeY)) * kk;
+        return count(wr.map(near)) >= needTouch();
+      }
+    }
+    return false;
+  }
+  function start(move, t){
+    Object.assign(st, {move, t0:t, holdStart:-1, lastTrue:-1e9, done:false, progress:0, sawAway:0, frontSince:-1, lostSince:-1, jumpHist:[], why:''});
+  }
+  // lm: raw landmarks (or null), t: ms, events: runner classifier events this frame, cls: the runner classifier
+  function update(lm, t, events, cls){
+    const m = st.move; if (!m || st.done) return st;
+    const okBody = lm && ok(lm, 11) && ok(lm, 12) && ok(lm, 23) && ok(lm, 24);
+    const ev = events || [];
+    if (m.id === 'jump' || m.id === 'left' || m.id === 'right'){
+      for (const e of ev){
+        if (m.id === 'jump' && e.type === 'jump') finish('jump event');
+        if (m.id === 'left' && e.type === 'lane' && e.lane === -1) finish('lane -1');
+        if (m.id === 'right' && e.type === 'lane' && e.lane === 1) finish('lane +1');
+      }
+      // already standing on that side when the move starts (copied the bunny early)
+      if (!st.done && cls && cls.calibrated && t - st.t0 > 900 && ((m.id === 'left' && cls.zone === -1) || (m.id === 'right' && cls.zone === 1))) finish('already there');
+      // jump fallback while the runner classifier is not calibrated yet
+      if (!st.done && m.id === 'jump' && okBody && !(cls && cls.calibrated)){
+        const S = size(lm, t), hy = (lm[23].y + lm[24].y) / 2;
+        st.jumpHist.push({t, y:hy}); while (st.jumpHist.length && t - st.jumpHist[0].t > 400) st.jumpHist.shift();
+        const low = Math.max(...st.jumpHist.map(q => q.y));
+        if (st.jumpHist.length > 3 && (low - hy) / S > .22 * k()) finish('fallback hop');
+      }
+      st.progress = st.done ? 1 : 0; return st;
+    }
+    if (m.id === 'turn'){
+      if (!okBody){ if (st.lostSince < 0) st.lostSince = t; if (t - st.lostSince > 250 && t - st.lostSince < 4000) st.sawAway = Math.max(st.sawAway, 1); st.progress = st.sawAway ? .5 : 0; return st; }
+      st.lostSince = -1;
+      const w = lm[11].x - lm[12].x;                    // + when facing the camera (left shoulder on the picture's right)
+      if (w > 0){ st.shwHist.push({t, v:w}); while (st.shwHist.length && t - st.shwHist[0].t > 4000) st.shwHist.shift(); }
+      const sorted = st.shwHist.map(q => q.v).sort((a, b) => a - b), base = sorted[Math.floor(sorted.length * .8)] || Math.abs(w) || .05;
+      const r = w / base, face = vis(lm, 0);
+      const away = r < .3 / k() || face < .3;
+      if (away){ st.sawAway++; st.frontSince = -1; }
+      else if (st.sawAway >= 2 && r > .6){ if (st.frontSince < 0) st.frontSince = t; if (t - st.frontSince > 200) finish('turned'); }
+      st.why = 'r=' + r.toFixed(2) + ' away=' + st.sawAway;
+      st.progress = st.done ? 1 : st.sawAway >= 2 ? .5 : 0; return st;
+    }
+    // hold moves
+    if (!okBody){ if (t - st.lastTrue > o.graceMs){ st.holdStart = -1; st.progress = 0; } return st; }
+    const S = size(lm, t, cls && cls.base);
+    const yes = test(m.id, lm, S);
+    if (yes){ if (st.holdStart < 0) st.holdStart = t; st.lastTrue = t; }
+    else if (t - st.lastTrue > o.graceMs) st.holdStart = -1;
+    st.progress = st.holdStart < 0 ? 0 : Math.min(1, (t - st.holdStart) / o.holdMs);
+    if (st.progress >= 1) finish('held');
+    return st;
+  }
+  function finish(why){ st.done = true; st.progress = 1; st.why = why; st.count++; }
+  return {start, update, test:(id, lm, S) => test(id, lm, S), set(x){ Object.assign(o, x); }, get state(){ return st; }, get opts(){ return o; }, force(){ finish('grown-up'); }};
+}
+const API = {STAND, HOLD, DEMOS, ROUTINE, demo, demoLength, track, mix, rigToLandmarks, createWarmupChecker};
+root.WU = API;
+if (typeof module !== 'undefined') module.exports = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+// ==WARMUP MOVES END==
+</script>
+<script type="module">
+// "Copy the Bunny" warm-up page. Bunny shows a move, Minu's cartoon copies his real body (camera + MediaPipe Pose, 33 points),
+// the checker confirms the move, then claps, a star and a cheer. Uses the runner's own move classifier (src/2-classifier.js)
+// for jump / jump-left / jump-right, and the same settings (bd_settings) as Bunny Dash.
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+const TEST = qs.has('test');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- settings (shared with Bunny Dash) ----------
+const DEF = {speed:'slow', sens:'normal', mJump:true, mDuck:true, mSide:true, assist:true, voice:true, music:true, sound:true, pip:true, skel:true, flip:false, cam:'wide', lang:'en'};
+const SET = Object.assign({}, DEF, JSON.parse(localStorage.getItem('bd_settings') || '{}'));
+if (qs.get('lang')) SET.lang = qs.get('lang');
+const save = () => { const all = Object.assign(JSON.parse(localStorage.getItem('bd_settings') || '{}'), SET); localStorage.setItem('bd_settings', JSON.stringify(all)); };
+
+// ---------- words ----------
+const LINES = {   // spoken lines (the mp3 clips in voice-warmup/ are made from these; the phone voice is only a fallback)
+  en:{hello:"Hi! I'm Bunny! Let's move together. Do it like me!", see:'Step back, so I can see all of you!', like:'Do it like me!', up:'Put your hands up!', down:'Put your hands down!',
+      jump:'Jump! Jump in place!', left:'Jump to the left!', right:'Jump to the right!', turn:'Turn around!', onhead:'Put your hands on your head!', song:'Head, shoulders, knees and toes!', head:'Head!',
+      shoulders:'Shoulders!', knees:'Knees!', toes:'Toes!', yay1:'Yay! Great job!', yay2:'You did it!', yay3:'Super!', yay4:'Wow! Like me!', yay5:'High five!',
+      again:'Watch me again!', together:"Let's do it together!", try:'Good try! Next one!', ready:"You are ready! Let's play!"},
+  ar:{hello:'مرحبا! أنا أرنوب! يلّا نتحرك مع بعض. اعمل مثلي!', see:'ارجع لورا شوي، حتى أشوفك كلك!', like:'اعمل مثلي!', up:'ارفع إيديك لفوق!', down:'نزّل إيديك لتحت!',
+      jump:'انط! انط مكانك!', left:'انط على الشمال!', right:'انط على اليمين!', turn:'لف حوالين حالك!', onhead:'حط إيديك على راسك!', song:'راس، كتاف، ركب، وأصابع!', head:'راس!',
+      shoulders:'كتاف!', knees:'ركب!', toes:'أصابع!', yay1:'يا سلام! برافو!', yay2:'عملتها!', yay3:'شاطر!', yay4:'واو! مثلي تمام!', yay5:'كفك!',
+      again:'شوفني مرة كمان!', together:'يلّا نعملها مع بعض!', try:'محاولة حلوة! اللي بعدها!', ready:'إنت جاهز! يلّا نلعب!'}};
+const UI = {
+  en:{tTitle:'Copy the Bunny', tSub:'Warm-up before Bunny Dash: do the moves like Bunny!', tStart:'START', tNoCam:'WATCH ONLY', tPlay:'GAME', tDone:"You're ready!", tGo:"LET'S PLAY!", tAgain:'AGAIN',
+      tNote:'Same set-up as Bunny Dash: phone sideways by the TV, back camera facing him, 2–3 m away, whole body in view. The camera picture stays on this phone. Hold ⚙️ for settings. 👍 = "he did it" (skips a move).',
+      me:'ME', bunny:'BUNNY', see:'Step back so I can see you! 👀', back:'Come back! 🐰', loading:'Opening the camera… 📷', camFail:'No camera, so just dance along! 💃'},
+  ar:{tTitle:'قلّد الأرنوب', tSub:'تحمية قبل اللعبة: اعمل الحركات مثل الأرنوب!', tStart:'ابدأ', tNoCam:'تفرّج بس', tPlay:'اللعبة', tDone:'إنت جاهز!', tGo:'يلّا نلعب!', tAgain:'مرة كمان',
+      tNote:'نفس ترتيب اللعبة: الهاتف بالعرض جنب التلفزيون، الكاميرا الخلفية باتجاهه، من ٢ إلى ٣ متر، والجسم كامل ظاهر. صورة الكاميرا لا تخرج من الهاتف.',
+      me:'أنا', bunny:'أرنوب', see:'ارجع لورا حتى أشوفك! 👀', back:'ارجع! 🐰', loading:'نفتح الكاميرا… 📷', camFail:'ما في كاميرا، ارقص معنا! 💃'}};
+const T = () => UI[SET.lang] || UI.en;
+function applyLang(){
+  for (const k of ['tTitle', 'tSub', 'tStart', 'tNoCam', 'tPlay', 'tDone', 'tGo', 'tAgain', 'tNote']) if ($(k)) $(k).textContent = T()[k];
+  $('btnLang').textContent = SET.lang === 'ar' ? 'EN' : 'ع';
+  document.body.classList.toggle('rtl', SET.lang === 'ar');
+  if (cur.move) showWord(cur.move, false);
+}
+
+// ---------- audio: music loop, voice clips, claps, chimes ----------
+let ac = null, master, musicGain, voiceGain, sfxGain, musicSrc = null;
+const BUF = {}, VOICE = {};
+let manifest = null, talking = 0;
+function audio(){
+  if (ac) { if (ac.state !== 'running') ac.resume(); return ac; }
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e){ return null; }
+  master = ac.createGain(); master.connect(ac.destination);
+  musicGain = ac.createGain(); musicGain.connect(master);
+  voiceGain = ac.createGain(); voiceGain.gain.value = 1.0; voiceGain.connect(master);
+  sfxGain = ac.createGain(); sfxGain.gain.value = .7; sfxGain.connect(master);
+  // iOS: play one silent buffer inside the tap so the speaker is unlocked
+  try { const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(0); } catch (e){}
+  applyVolumes(); loadSounds();
+  return ac;
+}
+async function loadBuf(url){
+  const ab = await (await fetch(url)).arrayBuffer();
+  return await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+}
+let soundsP = null;
+function loadSounds(){
+  if (soundsP) return soundsP;
+  soundsP = (async () => {
+    const jobs = [loadBuf('assets/music-march.m4a').then(b => BUF.music = b).catch(e => console.warn('music', e)),
+                  loadBuf('assets/clap.m4a').then(b => BUF.clap = b).catch(e => console.warn('clap', e))];
+    try { manifest = await (await fetch('voice-warmup/manifest.json')).json(); } catch (e){ manifest = {clips:{}}; }
+    try { SONG.meta = await (await fetch('assets/song.json')).json(); } catch (e){}
+    await loadSong(SET.lang);
+    await Promise.all(jobs);
+    if (SET.music && G.running && !SONG.playing) musicStart();
+    await loadVoices(SET.lang);
+  })();
+  return soundsP;
+}
+const SONG = {meta:null, buf:{}, playing:false, src:null};
+async function loadSong(lang){ if (SONG.buf[lang]) return; try { SONG.buf[lang] = await loadBuf('assets/song-' + lang + '.m4a'); } catch (e){ console.warn('song', e); } }
+async function loadVoices(lang){
+  if (!manifest) return;
+  const keys = Object.keys(manifest.clips).filter(k => k.startsWith(lang + '|') && !VOICE[k]);
+  await Promise.all(keys.map(k => loadBuf('voice-warmup/' + manifest.clips[k]).then(b => VOICE[k] = b).catch(() => {})));
+}
+function applyVolumes(){
+  if (ac){ master.gain.value = SET.sound ? .9 : 0; duck(); }
+  $('btnMute').textContent = SET.sound ? '🔊' : '🔇';
+}
+function duck(){ if (!ac) return; const v = SET.music ? (talking ? .10 : .30) : 0; musicGain.gain.setTargetAtTime(v, ac.currentTime, .12); }
+function musicStart(){
+  if (!ac || !BUF.music || musicSrc || SONG.playing) return;
+  musicSrc = ac.createBufferSource(); musicSrc.buffer = BUF.music; musicSrc.loop = true;
+  if (BUF.music.duration >= 64){ musicSrc.loopStart = 0; musicSrc.loopEnd = 64; }      // the track loops seamlessly at exactly 64 s
+  musicSrc.connect(musicGain); musicSrc.start(); duck();
+}
+function musicStop(){ if (musicSrc){ try { musicSrc.stop(); } catch (e){} musicSrc = null; } }
+function playBuf(b, gain = sfxGain, rate = 1){ if (!ac || !b) return null; const s = ac.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; s.connect(gain); s.start(); return s; }
+function tone(f, t, dur, type = 'sine', vol = .25){
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + dur + .05);
+}
+const sfx = {
+  chime(){ if (!ac) return; const t = ac.currentTime; [1047, 1319, 1568, 2093].forEach((f, i) => { tone(f, t + i * .08, .5, 'sine', .22); tone(f * 2, t + i * .08, .25, 'triangle', .05); }); },
+  clap(){ playBuf(BUF.clap); },
+  pop(){ if (!ac) return; const t = ac.currentTime; tone(660, t, .12, 'triangle', .2); tone(990, t + .06, .14, 'triangle', .15); },
+};
+// speak one line: our natural kid-voice clip, or the phone's voice if a clip is missing
+let voiceSrc = null;
+function say(key){
+  return new Promise(resolve => {
+    const txt = (LINES[SET.lang] || LINES.en)[key] || key;
+    G.said.push(key);
+    if (!SET.sound){ setTimeout(resolve, 300); return; }
+    const b = VOICE[SET.lang + '|' + key];
+    let done = false; const fin = () => { if (done) return; done = true; talking = Math.max(0, talking - 1); duck(); resolve(); };
+    talking++; duck();
+    if (ac && b){
+      try { if (voiceSrc) voiceSrc.stop(); } catch (e){}
+      const s = voiceSrc = playBuf(b, voiceGain); s.onended = fin; setTimeout(fin, b.duration * 1000 + 600);
+    } else if ('speechSynthesis' in window){
+      try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = SET.lang === 'ar' ? 'ar-SA' : 'en-US'; u.rate = .95; u.pitch = 1.35;
+        u.onend = fin; u.onerror = fin; speechSynthesis.speak(u); } catch (e){ fin(); }
+      setTimeout(fin, 900 + txt.length * 80);
+    } else setTimeout(fin, 900 + txt.length * 60);
+  });
+}
+
+// ---------- state ----------
+const G = {running:false, run:0, stars:0, said:[], camera:false, watchOnly:false, step:-1, log:[], ended:false};
+const cur = {move:null, checking:false, skip:false, result:[]};
+const checker = WU.createWarmupChecker({sensitivity:SET.sens});
+const classifier = createMoveClassifier({sensitivity:SET.sens, flip:SET.flip});
+const bunny = {anim:'idle', t0:performance.now(), speed:1};
+function bunnyDo(name, speed = 1){ bunny.anim = name; bunny.t0 = performance.now(); bunny.speed = speed; }
+
+// ---------- the routine ----------
+function setDots(i){
+  const d = $('dots'); if (!d.children.length) WU.ROUTINE.forEach(m => { const s = document.createElement('span'); s.textContent = m.icon; d.appendChild(s); });
+  [...d.children].forEach((s, k) => { s.classList.toggle('now', k === i); s.classList.toggle('got', cur.result[k] === true || cur.result[k] === 'tried'); });
+}
+function showWord(m, pop = true){
+  const w = $('word'); if (!m){ w.classList.add('hidden'); return; }
+  w.querySelector('.w').textContent = (m.id === 'left' ? '⬅ ' : '') + (SET.lang === 'ar' ? m.ar : m.en) + (m.id === 'right' ? ' ➡' : '');
+  w.querySelector('.s').textContent = (LINES[SET.lang] || LINES.en)[m.say || m.id];
+  w.classList.toggle('long', w.querySelector('.w').textContent.length > 10);
+  w.classList.remove('hidden'); if (pop){ w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); }
+}
+function hint(text){ const h = $('hint'); if (!text){ h.classList.add('hidden'); return; } h.textContent = text; h.classList.remove('hidden'); }
+function seen(){ return G.watchOnly || (performance.now() - lastSeenT < 900); }
+async function waitDone(ms, alive){
+  const t0 = performance.now();
+  while (alive() && performance.now() - t0 < ms){
+    if (checker.state.done || cur.skip) return true;
+    if (G.watchOnly && performance.now() - t0 > 4500) return true;        // dance-along mode: no camera, just keep going
+    await sleep(60);
+  }
+  return checker.state.done || cur.skip;
+}
+async function praise(i){
+  cur.checking = false; cur.result[i] = true; G.stars++; $('starN').textContent = G.stars;
+  $('stars').classList.add('bump'); setTimeout(() => $('stars').classList.remove('bump'), 250);
+  sfx.chime(); sfx.clap(); confetti(60); flyStar(); bunnyDo('clap'); fx.sparkle = 1.2;
+  await say('yay' + (1 + (G.stars - 1) % 5));
+  await sleep(450);
+}
+async function doMove(m, i, alive){
+  G.step = i; cur.move = m; cur.skip = false; setDots(i); showWord(m);
+  if (m.song){ bunnyDo('song'); await say('song'); if (!alive()) return; await sleep(300); }
+  bunnyDo(m.id); checker.start(m, performance.now()); cur.checking = true; G.log.push({move:m.id, t:Math.round(performance.now())});
+  await say(m.say || m.id); if (!alive()) return;
+  if (i < 2 && !checker.state.done && !cur.skip) await say('like');
+  for (let attempt = 0; attempt < 3 && alive(); attempt++){
+    if (await waitDone(attempt === 0 ? 6500 : 7500, alive)){ await praise(i); return; }
+    if (attempt < 2){ bunnyDo(m.id, .8); sfx.pop(); showWord(m); await say(attempt === 0 ? 'again' : 'together'); if (!alive()) return; await say(m.say || m.id); }
+  }
+  if (!alive()) return;
+  cur.checking = false; cur.result[i] = 'tried'; setDots(i);                // never a "fail": a gentle good-try and on we go
+  bunnyDo('clap'); await say('try'); await sleep(300);
+}
+// ---------- Bunny's intro song: Bunny hops in, sings 6 lines over the march, words light up one by one ----------
+function showLyric(line, frac){
+  const el = $('lyric');
+  if (!line){ el.classList.add('hidden'); el.dataset.t = ''; return; }
+  if (el.dataset.t !== line.text){ el.dataset.t = line.text;
+    el.innerHTML = '<span class="note">🎵 ' + (SET.lang === 'ar' ? 'أغنية أرنوب' : "Bunny's Song") + ' 🎵</span>' + line.text.split(/\s+/).map(w => '<span class="wd">' + w + '</span>').join(' ');
+    el.classList.remove('hidden'); }
+  const ws = el.querySelectorAll('.wd'), n = Math.ceil(clamp(frac, 0, 1) * ws.length + .01);
+  ws.forEach((w, i) => w.classList.toggle('on', i < n));
+}
+async function playSong(alive){
+  const L = SET.lang, meta = SONG.meta, t0w = performance.now();
+  while (!(SONG.buf[L] && meta) && performance.now() - t0w < 5000 && alive()) await sleep(100);
+  const buf = SONG.buf[L], lines = meta && meta.lines && meta.lines[L] || [];
+  musicStop(); bunnyDo('enter'); cur.skip = false;
+  if (!buf || !SET.sound){ await sleep(3000); return; }               // no song file: just the entrance
+  SONG.playing = true; G.said.push('song-intro');
+  const src = SONG.src = playBuf(buf, voiceGain); const start = ac.currentTime, bar = meta.bar || 2.667;
+  let ended = false; src.onended = () => ended = true;
+  const plan = [[0, 'enter'], [2 * bar, 'dance'], [3 * bar, 'jump'], [4 * bar, 'leftright'], [5 * bar, 'clap'], [6 * bar, 'dance']];
+  let pi = 0;
+  while (alive() && !ended && !cur.skip){
+    const t = ac.currentTime - start;
+    while (pi < plan.length - 1 && t >= plan[pi + 1][0]){ pi++; bunnyDo(plan[pi][1]); }
+    const line = lines.filter(l => t >= l.t - .1 && t < l.t + Math.max(l.d, bar - .3)).pop();
+    showLyric(line, line ? (t - line.t) / Math.max(.3, line.d) : 0);
+    if (t > buf.duration + .5) break;
+    await sleep(50);
+  }
+  try { src.stop(); } catch (e){}
+  SONG.playing = false; showLyric(null); cur.skip = false;
+  if (SET.music) musicStart();
+}
+async function routine(){
+  const my = ++G.run, alive = () => my === G.run;
+  G.running = true; G.ended = false; G.stars = 0; $('starN').textContent = 0; cur.result = []; G.step = -1;
+  $('dots').innerHTML = ''; setDots(-1); show('startScr', false); show('endScr', false); showWord(null);
+  await playSong(alive); if (!alive()) return;                 // the warm-up always starts with Bunny's song
+  bunnyDo('hello'); await say('hello'); if (!alive()) return;
+  // wait until the child is in view (the grown-up can tap 👍 to go on anyway)
+  let lastAsk = performance.now();
+  while (alive() && G.camera && !seen() && !cur.skip){
+    hint(T().see); if (performance.now() - lastAsk > 8000){ lastAsk = performance.now(); await say('see'); }
+    await sleep(120);
+  }
+  hint(null); cur.skip = false;
+  for (let i = 0; i < WU.ROUTINE.length && alive(); i++) await doMove(WU.ROUTINE[i], i, alive);
+  if (!alive()) return;
+  cur.move = null; showWord(null); setDots(-1); G.ended = true; frame.away = false; hint(null);
+  bunnyDo('dance'); confetti(140); sfx.clap(); sfx.chime();
+  $('endStars').textContent = '⭐'.repeat(Math.min(G.stars, 10)) + '  ' + G.stars;
+  show('endScr', true); await say('ready');
+}
+function goGame(){ save(); location.href = 'index.html?go=body' + (qs.get('lang') ? '&lang=' + SET.lang : ''); }
+
+// ---------- camera + pose (same set-up as Bunny Dash) ----------
+const video = $('video'), skel = $('skel'), sctx = skel.getContext('2d');
+let stream = null, landmarker = null, poseTimer = null, poseOn = false, lastSeenT = 0, rawLm = null, poseModel = '', visionMod = null, visionFiles = null, poseMs = [];
+const POSE_FPS = 30;   // same as the runner: quick frames catch small hops
+const CAM = {label:'', w:0, h:0, zoom:null, how:''};
+const RES = {width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30}};
+function pickWideCamera(devs){
+  const back = devs.filter(d => d.kind === 'videoinput' && !/front|user|facetime/i.test(d.label));
+  return back.find(d => /ultra/i.test(d.label)) || back.find(d => /dual wide|triple/i.test(d.label)) || null;
+}
+const gum = v => navigator.mediaDevices.getUserMedia({video:v, audio:false});
+function stopStream(){ if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+async function openCamera(){
+  stopStream();
+  const want = SET.cam, facing = want === 'front' ? 'user' : 'environment';
+  try { stream = await gum(Object.assign({facingMode:{ideal:facing}}, RES)); }
+  catch (e){ stream = await gum({facingMode:facing}); }
+  CAM.how = facing;
+  if (want === 'wide' && navigator.mediaDevices.enumerateDevices){
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices(), pick = pickWideCamera(devs), now = stream.getVideoTracks()[0].getSettings().deviceId;
+      if (pick && pick.deviceId && pick.deviceId !== now){
+        stopStream();
+        try { stream = await gum(Object.assign({deviceId:{exact:pick.deviceId}}, RES)); CAM.how = 'lens: ' + pick.label; }
+        catch (e){ stream = await gum(Object.assign({facingMode:{ideal:facing}}, RES)); CAM.how = facing + ' (ultra-wide refused)'; }
+      } else if (pick) CAM.how = 'lens: ' + pick.label;
+    } catch (e){}
+  }
+  const tr = stream.getVideoTracks()[0];
+  try { const caps = tr.getCapabilities ? tr.getCapabilities() : {}; if (caps.zoom && want !== 'front') await tr.applyConstraints({advanced:[{zoom:want === 'wide' ? caps.zoom.min : Math.max(caps.zoom.min, Math.min(1, caps.zoom.max))}]}); } catch (e){}
+  const st = tr.getSettings ? tr.getSettings() : {}; CAM.label = tr.label || ''; CAM.zoom = st.zoom ?? null;
+  video.srcObject = stream; await video.play().catch(() => {});
+  await new Promise(r => { if (video.videoWidth) r(); else { video.onloadedmetadata = r; setTimeout(r, 1500); } });
+  CAM.w = video.videoWidth || st.width || 0; CAM.h = video.videoHeight || st.height || 0;
+  $('pip').style.aspectRatio = (CAM.w && CAM.h ? CAM.w / CAM.h : 16 / 9).toFixed(4);
+}
+async function loadPose(kind){
+  if (!visionMod){
+    visionMod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    visionFiles = await visionMod.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+  }
+  const url = k => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${k}/float16/1/pose_landmarker_${k}.task`;
+  const opts = (k, d) => ({baseOptions:{modelAssetPath:url(k), delegate:d}, runningMode:'VIDEO', numPoses:1, minPoseDetectionConfidence:.4, minPosePresenceConfidence:.4, minTrackingConfidence:.4});
+  let lmk = null;
+  for (const [k, d] of [[kind, 'GPU'], [kind, 'CPU'], ['lite', 'GPU'], ['lite', 'CPU']]){
+    try { lmk = await visionMod.PoseLandmarker.createFromOptions(visionFiles, opts(k, d)); poseModel = k + '/' + d; break; } catch (e){ console.warn('pose model failed', k, d, e); }
+  }
+  if (!lmk) throw new Error('pose model failed');
+  const old = landmarker; landmarker = lmk; poseMs = []; poseLoop.n = 0; if (old) try { old.close(); } catch (e){}
+}
+function poseLoop(){
+  if (!poseOn) return; poseLoop.n = poseLoop.n || 0;
+  const t0 = performance.now();
+  if (landmarker && video.readyState >= 2 && !window.__fakePose){
+    let res = null; try { res = landmarker.detectForVideo(video, t0); } catch (e){}
+    if (++poseLoop.n > 10){ poseMs.push(performance.now() - t0); if (poseMs.length > 60) poseMs.shift(); }
+    if (poseModel.startsWith('full') && poseMs.length >= 40 && [...poseMs].sort((a, b) => a - b)[poseMs.length >> 1] > 80 && !loadPose.busy){ loadPose.busy = true; loadPose('lite').finally(() => loadPose.busy = false); }
+    handlePose(res && res.landmarks && res.landmarks[0] || null, t0);
+  }
+  poseTimer = setTimeout(poseLoop, Math.max(5, 1000 / POSE_FPS - (performance.now() - t0)));
+}
+let calibN = 0;
+function handlePose(lm, t){
+  rawLm = lm;
+  const f = classifier.feat(lm);
+  if (f) lastSeenT = performance.now();
+  if (f && f.full) G.sawFull = true;
+  // if the light model cannot see the whole body after a few seconds, quietly try the fuller one (same as the runner)
+  if (!G.sawFull && !G.triedFull && G.camT && performance.now() - G.camT > 6000 && poseModel.startsWith('lite')){ G.triedFull = true; loadPose('full').catch(() => {}); }
+  if (f) avatarTarget(lm);
+  // calibrate the runner's classifier quietly whenever he stands still (needed for jump / left / right)
+  if (!classifier.calibrated && f){ classifier.addCalibFrame(lm, t); if (++calibN % 10 === 0) classifier.calibrate(); }
+  const ev = classifier.calibrated ? classifier.update(lm, t) : [];
+  if (ev.length) G.log.push({ev:ev.map(e => e.type + (e.lane != null ? e.lane : '') + (e.on != null ? e.on : '')).join(','), t:Math.round(t)});
+  if (cur.checking) checker.update(squareLm(lm), t, ev, classifier);
+  if (SET.pip) drawSkel(lm);
+}
+function drawSkel(lm){
+  const ar = CAM.w && CAM.h ? CAM.w / CAM.h : 16 / 9, w = skel.width = 320, h = skel.height = Math.round(320 / ar);
+  sctx.clearRect(0, 0, w, h); if (!lm || !SET.skel) return;
+  const B = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32], [0, 7], [0, 8]];
+  sctx.lineWidth = 3; sctx.strokeStyle = '#fff';
+  for (const [a, b] of B) if (lm[a] && lm[b]){ sctx.beginPath(); sctx.moveTo(lm[a].x * w, lm[a].y * h); sctx.lineTo(lm[b].x * w, lm[b].y * h); sctx.stroke(); }
+  for (let i = 0; i < lm.length; i++){ const q = lm[i]; if (!q || (q.visibility ?? 1) < .3) continue; sctx.fillStyle = [15, 16].includes(i) ? '#ff6fa0' : [25, 26, 27, 28].includes(i) ? '#ffd23f' : '#4cc46a';
+    sctx.beginPath(); sctx.arc(q.x * w, q.y * h, i > 10 ? 4 : 2.5, 0, 7); sctx.fill(); }
+}
+async function startCamera(){
+  hint(T().loading);
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
+    await openCamera();
+    if (TEST && qs.has('nomodel')) window.__fakePose = true;
+    else if (!landmarker) await loadPose('lite');   // same choice as the runner (lite at ~30 fps; the full model is tried if he is not seen)
+    G.camT = performance.now();
+    G.camera = true; poseOn = true; poseLoop(); hint(null); updatePip();
+    return true;
+  } catch (e){
+    console.warn('camera/pose unavailable', e); stopStream(); G.camera = false; G.watchOnly = true; hint(T().camFail); setTimeout(() => hint(null), 3000);
+    return false;
+  }
+}
+function updatePip(){ show('pip', G.camera && SET.pip); $('pip').classList.toggle('noflip', !!SET.flip); }
+
+// ---------- Minu's avatar from the landmarks ----------
+const AV = {pts:null, S:0, torso:[], base:null, facing:1, lastT:0};
+function camAR(){ return CAM.w && CAM.h ? CAM.w / CAM.h : 16 / 9; }
+function avatarTarget(lm){
+  // mirror view: the child sees himself like in a mirror (⇄ flip swaps it, same as the game).
+  // Landmark x is a fraction of the picture WIDTH and y of the HEIGHT: multiply x by the picture shape so units are square.
+  const ar = camAR(), X = q => (SET.flip ? q.x : 1 - q.x) * ar;
+  const sh = {x:(X(lm[11]) + X(lm[12])) / 2, y:(lm[11].y + lm[12].y) / 2}, hp = {x:(X(lm[23]) + X(lm[24])) / 2, y:(lm[23].y + lm[24].y) / 2};
+  AV.torso.push(Math.hypot(sh.x - hp.x, sh.y - hp.y)); if (AV.torso.length > 60) AV.torso.shift();
+  const s = [...AV.torso].sort((a, b) => a - b), S = Math.max(.02, s[Math.floor(s.length * .85)]);
+  const cb = classifier.base;                                  // standing spot learned by the runner's classifier
+  const base = cb ? {x:(SET.flip ? cb.cx : 1 - cb.cx) * ar, y:cb.hip} : hp;
+  const p = {};
+  for (const j of [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 31, 32]){ const q = lm[j]; if (q) p[j] = [(X(q) - base.x) / S, (q.y - base.y) / S, q.visibility ?? 1]; }
+  // make side jumps easy to see: move the whole cartoon a bit further than the real step
+  if (p[23] && p[24]){ const hx = (p[23][0] + p[24][0]) / 2 * .6; for (const j in p) p[j][0] += hx; }
+  const a = .55;
+  if (!AV.pts) AV.pts = p; else for (const j in p){ const o = AV.pts[j] || p[j]; AV.pts[j] = [o[0] + (p[j][0] - o[0]) * a, o[1] + (p[j][1] - o[1]) * a, p[j][2]]; }
+  AV.facing = (lm[11].x - lm[12].x) > 0 ? 1 : -1;
+  AV.lastT = performance.now();
+}
+function squareLm(lm){ if (!lm) return null; const ar = camAR(); return lm.map(q => q && ({x:q.x * ar, y:q.y, z:q.z, visibility:q.visibility})); }
+
+// ---------- drawing ----------
+const cv = $('stage'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize(){ DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+addEventListener('resize', resize); resize();
+const clouds = [...Array(5)].map((_, i) => ({x:Math.random(), y:.08 + Math.random() * .22, s:.6 + Math.random() * .7, v:.004 + Math.random() * .006}));
+function drawBg(now){
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#7cc8ff'); g.addColorStop(.6, '#c9ecff'); g.addColorStop(.61, '#9be37a'); g.addColorStop(1, '#6fcf5f');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(W * .9, H * .16, H * .08, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  for (const c of clouds){ const x = ((c.x + now / 1000 * c.v) % 1.2 - .1) * W, y = c.y * H, r = H * .04 * c.s;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.arc(x + r, y - r * .4, r * 1.2, 0, 7); ctx.arc(x + r * 2.1, y, r, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#8ad96e'; ctx.beginPath(); ctx.ellipse(W * .2, H * .64, W * .35, H * .08, 0, Math.PI, 0); ctx.ellipse(W * .8, H * .65, W * .4, H * .09, 0, Math.PI, 0); ctx.fill();
+  // flowers
+  for (let i = 0; i < 14; i++){ const x = (i * 97 % 100) / 100 * W, y = H * (.7 + (i * 37 % 25) / 100); ctx.fillStyle = ['#ff6fa0', '#ffd23f', '#fff', '#b98cff'][i % 4];
+    for (let k = 0; k < 5; k++){ ctx.beginPath(); ctx.arc(x + Math.cos(k * 1.26) * 5, y + Math.sin(k * 1.26) * 5, 4, 0, 7); ctx.fill(); } ctx.fillStyle = '#ffb400'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); }
+}
+// a cartoon figure from rig points (body units, origin = hip middle, y down, screen/mirror x)
+function figure(p, o){
+  const U = o.U, X = v => o.x + v[0] * U, Y = v => o.y + v[1] * U;
+  const has = j => p[j] && (p[j][2] ?? 1) > .15;
+  const kid = o.skin === 'kid';
+  const C = kid ? {out:'#3d3d5c', skin:'#ffd2ad', shirt:'#5aa9f0', pants:'#3d5a99', shoe:'#ff6fa0', hair:'#5a3b2a', belly:null}
+                : {out:'#8f7fb0', skin:'#ffffff', shirt:'#ffffff', pants:'#ffffff', shoe:'#ffffff', hair:null, belly:'#ffe3ee'};
+  const ow = U * .07, ops = [];
+  const line = (js, w, c) => { const pts = js.filter(has).map(j => [X(p[j]), Y(p[j])]); if (pts.length >= 2) ops.push({t:'l', pts, w:w * U, c}); };
+  const circ = (x, y, r, c) => ops.push({t:'c', x, y, r, c});
+  const ell = (x, y, rx, ry, rot, c) => ops.push({t:'e', x, y, rx, ry, rot, c});
+  // head geometry
+  const sh = has(11) && has(12) ? [(p[11][0] + p[12][0]) / 2, (p[11][1] + p[12][1]) / 2] : [0, -1];
+  let hc = has(7) && has(8) ? [(p[7][0] + p[8][0]) / 2, (p[7][1] + p[8][1]) / 2 - .06] : has(0) ? [p[0][0], p[0][1] - .1] : [sh[0], sh[1] - .55];
+  const tilt = has(11) && has(12) ? Math.atan2(p[12][1] - p[11][1], p[12][0] - p[11][0]) * (o.facing < 0 ? -1 : 1) : 0;
+  const R = (kid ? .44 : .46) * U, hx = X(hc), hy = Y(hc);
+  // legs, then body, arms, head
+  line([23, 25, 27], .26, C.pants); line([24, 26, 28], .26, C.pants);
+  for (const [a, f] of [[27, 31], [28, 32]]) if (has(a)){ const dir = (a === 27 ? -1 : 1) * (o.facing < 0 ? -1 : 1);
+    ell(X(p[a]) + dir * .1 * U, Y(p[a]) + .06 * U, (kid ? .2 : .24) * U, (kid ? .11 : .13) * U, 0, C.shoe); }
+  if (has(11) && has(12) && has(23) && has(24)) ops.push({t:'p', pts:[11, 12, 24, 23].map(j => [X(p[j]), Y(p[j])]), w:.3 * U, c:C.shirt});
+  if (!kid && o.facing > 0 && has(23) && has(24) && has(11)) ell((X(p[23]) + X(p[24])) / 2, (Y(p[23]) + Y(p[11])) / 2 + .05 * U, .28 * U, .36 * U, 0, C.belly);
+  line([11, 13, 15], .2, kid ? C.shirt : C.skin); line([12, 14, 16], .2, kid ? C.shirt : C.skin);
+  for (const w of [15, 16]) if (has(w)) circ(X(p[w]), Y(p[w]), .14 * U, kid ? C.skin : '#fff');
+  if (!kid && o.facing < 0 && has(23) && has(24)) circ((X(p[23]) + X(p[24])) / 2, (Y(p[23]) + Y(p[24])) / 2 - .05 * U, .2 * U, '#fff');   // tail
+  if (!kid){ // ears
+    for (const s of [-1, 1]){ const a = tilt + s * .22, L = 1.0 * U * (o.earFlop || 1);
+      const ex = hx + Math.sin(a) * R * .55 + s * R * .35, ey = hy - Math.cos(a) * R * .55;
+      ell(ex + Math.sin(a) * L * .45, ey - Math.cos(a) * L * .45, .17 * U, L * .5, a, '#fff'); }
+  }
+  circ(hx, hy, R, kid ? C.skin : '#fff');
+  // render: outlines first, then fills (clean cartoon silhouette)
+  for (const pass of [0, 1]){
+    for (const q of ops){
+      ctx.strokeStyle = ctx.fillStyle = pass ? q.c : C.out; ctx.lineCap = ctx.lineJoin = 'round';
+      if (q.t === 'l'){ ctx.lineWidth = q.w + (pass ? 0 : 2 * ow); ctx.beginPath(); ctx.moveTo(q.pts[0][0], q.pts[0][1]); for (const v of q.pts.slice(1)) ctx.lineTo(v[0], v[1]); ctx.stroke(); }
+      else if (q.t === 'c'){ ctx.beginPath(); ctx.arc(q.x, q.y, q.r + (pass ? 0 : ow), 0, 7); ctx.fill(); }
+      else if (q.t === 'e'){ ctx.beginPath(); ctx.ellipse(q.x, q.y, q.rx + (pass ? 0 : ow), q.ry + (pass ? 0 : ow), q.rot, 0, 7); ctx.fill(); }
+      else if (q.t === 'p'){ ctx.lineWidth = q.w + (pass ? 0 : 2 * ow); ctx.beginPath(); q.pts.forEach((v, i) => i ? ctx.lineTo(v[0], v[1]) : ctx.moveTo(v[0], v[1])); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    }
+  }
+  // inner ears, face / hair
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt);
+  if (!kid){ for (const s of [-1, 1]){ const L = 1.0 * U; ctx.save(); ctx.rotate(s * .22); ctx.fillStyle = '#ffb3cc';
+    ctx.beginPath(); ctx.ellipse(s * R * .35, -R * .55 - L * .45, .08 * U, L * .36, 0, 0, 7); ctx.fill(); ctx.restore(); } }
+  if (o.facing > 0){
+    const blink = (o.now % 3800) < 140;
+    ctx.fillStyle = '#3d3d5c';
+    for (const s of [-1, 1]){ ctx.beginPath(); if (blink) ctx.ellipse(s * R * .36, -R * .05, R * .13, R * .03, 0, 0, 7); else ctx.ellipse(s * R * .36, -R * .05, R * .12, R * .16, 0, 0, 7); ctx.fill();
+      if (!blink){ ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * R * .36 + R * .04, -R * .11, R * .05, 0, 7); ctx.fill(); ctx.fillStyle = '#3d3d5c'; } }
+    ctx.fillStyle = 'rgba(255,111,160,.45)'; for (const s of [-1, 1]){ ctx.beginPath(); ctx.ellipse(s * R * .62, R * .22, R * .14, R * .09, 0, 0, 7); ctx.fill(); }
+    if (!kid){ ctx.fillStyle = '#ff6fa0'; ctx.beginPath(); ctx.ellipse(0, R * .14, R * .1, R * .07, 0, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .07; ctx.lineCap = 'round';
+    const open = o.talk ? (Math.sin(o.now / 70) * .5 + .5) : 0;
+    if (open > .15){ ctx.fillStyle = '#c0395f'; ctx.beginPath(); ctx.ellipse(0, R * .4, R * .16, R * .1 + R * .14 * open, 0, 0, 7); ctx.fill(); }
+    else { ctx.beginPath(); ctx.arc(0, R * .25, R * .2, .25 * Math.PI, .75 * Math.PI); ctx.stroke(); }
+    if (!kid){ ctx.fillStyle = '#fff'; ctx.strokeStyle = C.out; ctx.lineWidth = R * .04; ctx.beginPath(); ctx.rect(-R * .09, R * .33, R * .08, R * .1); ctx.rect(R * .01, R * .33, R * .08, R * .1); if (open <= .15){ ctx.fill(); ctx.stroke(); } }
+    if (kid){ ctx.fillStyle = C.hair; ctx.beginPath(); ctx.arc(0, -R * .2, R * 1.02, Math.PI * 1.05, Math.PI * 1.95); ctx.quadraticCurveTo(R * .2, -R * .55, -R * .9, -R * .45); ctx.fill(); }
+  } else {
+    if (kid){ ctx.fillStyle = C.hair; ctx.beginPath(); ctx.arc(0, 0, R * 1.0, 0, 7); ctx.fill(); }
+  }
+  if (!kid){ // bow tie
+    ctx.restore(); ctx.save(); ctx.translate(X(sh), Y(sh) + .05 * U); ctx.fillStyle = '#ff6fa0';
+    if (o.facing > 0){ ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-.2 * U, -.1 * U); ctx.lineTo(-.2 * U, .1 * U); ctx.closePath(); ctx.moveTo(0, 0); ctx.lineTo(.2 * U, -.1 * U); ctx.lineTo(.2 * U, .1 * U); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, .06 * U, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+}
+function rigFromDemo(r){
+  const p = {}; for (const j in r.pose){ p[j] = [r.pose[j][0] * r.sx + r.ox, r.pose[j][1] + r.oy, 1]; }
+  return p;
+}
+function label(text, x, y, U, col){ ctx.font = `900 ${Math.round(U * .55)}px "Baloo 2","Arial Rounded MT Bold",system-ui`; ctx.textAlign = 'center'; ctx.lineWidth = U * .14; ctx.strokeStyle = '#fff'; ctx.lineJoin = 'round';
+  ctx.strokeText(text, x, y); ctx.fillStyle = col; ctx.fillText(text, x, y); }
+// particles
+const parts = []; const fx = {sparkle:0};
+function confetti(n){ for (let i = 0; i < n; i++) parts.push({x:Math.random() * W, y:-20 - Math.random() * H * .3, vx:(Math.random() - .5) * 3, vy:2 + Math.random() * 3, life:2.6, c:['#ff6fa0', '#ffd23f', '#5aa9f0', '#4cc46a', '#b98cff'][i % 5], r:5 + Math.random() * 6, rot:Math.random() * 6, conf:true}); }
+let flying = [];
+function flyStar(){ flying.push({t:0, x0:W * .73, y0:H * .45, x1:60, y1:40}); }
+function drawParts(dt){
+  for (let i = parts.length - 1; i >= 0; i--){ const q = parts[i]; q.x += q.vx; q.y += q.vy; q.vy += .05; q.rot += .1; q.life -= dt; if (q.life <= 0 || q.y > H + 30){ parts.splice(i, 1); continue; }
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = q.c; ctx.fillRect(-q.r / 2, -q.r / 4, q.r, q.r / 2); ctx.restore(); }
+  for (let i = flying.length - 1; i >= 0; i--){ const f = flying[i]; f.t += dt / .9; if (f.t >= 1){ flying.splice(i, 1); continue; }
+    const e = 1 - Math.pow(1 - f.t, 3), x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - Math.sin(f.t * Math.PI) * H * .2;
+    ctx.font = `${Math.round(H * (.16 - .1 * f.t))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⭐', x, y); ctx.textBaseline = 'alphabetic'; }
+}
+function star5(x, y, r, a){ ctx.beginPath(); for (let i = 0; i < 10; i++){ const rr = i % 2 ? r * .45 : r, t = a + i * Math.PI / 5 - Math.PI / 2; ctx.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); } ctx.closePath(); ctx.fill(); }
+let lastNow = performance.now();
+function frame(now){
+  const dt = Math.min(.05, (now - lastNow) / 1000); lastNow = now;
+  drawBg(now);
+  const U = Math.min(H * .12, W * .072), groundY = H * .79, hipY = groundY - 1.5 * U;
+  const bx = W * .27, ax = W * .73;
+  // stages
+  for (const [x, c] of [[bx, '#ffe3ee'], [ax, '#e3f1ff']]){ ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(x, groundY + U * .12, U * 1.8, U * .35, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = U * .08; ctx.stroke(); }
+  // progress ring under Minu while he holds a pose
+  const pr = cur.checking ? checker.state.progress : 0;
+  if (pr > 0){ ctx.strokeStyle = '#4cc46a'; ctx.lineWidth = U * .16; ctx.beginPath(); ctx.ellipse(ax, groundY + U * .12, U * 1.8, U * .35, 0, -Math.PI / 2, -Math.PI / 2 + pr * Math.PI * 2); ctx.stroke(); }
+  // bunny
+  const bt = (now - bunny.t0) / 1000 * bunny.speed;
+  const r = WU.demo(bunny.anim, bt);
+  figure(rigFromDemo(r), {x:bx, y:hipY, U, skin:'bunny', facing:r.sx >= 0 ? 1 : -1, talk:talking > 0 || (SONG.playing && !$('lyric').classList.contains('hidden')), now});
+  // Minu
+  const fresh = AV.pts && now - AV.lastT < 900;
+  if (fresh){
+    const p = {}; for (const j in AV.pts){ p[j] = [clamp(AV.pts[j][0], -3.2, 3.2), clamp(AV.pts[j][1], -3.4, 2.2), AV.pts[j][2]]; }
+    figure(p, {x:ax, y:hipY, U, skin:'kid', facing:AV.facing, now});
+  } else {
+    ctx.globalAlpha = .28; figure(rigFromDemo(WU.demo('idle', 0)), {x:ax, y:hipY, U, skin:'kid', facing:1, now}); ctx.globalAlpha = 1;
+    if (G.watchOnly){ ctx.font = `${Math.round(U * 1.2)}px system-ui`; ctx.textAlign = 'center'; ctx.fillText('💃', ax, hipY - U * .6); }
+  }
+  if (fx.sparkle > 0){ fx.sparkle -= dt; ctx.fillStyle = '#ffd23f'; for (let i = 0; i < 8; i++){ const a = now / 300 + i * .785, rr = U * (1.9 + .2 * Math.sin(now / 100 + i)); star5(ax + Math.cos(a) * rr, hipY - U * .8 + Math.sin(a) * rr * 1.1, U * .2, a); } }
+  label(T().bunny, bx, groundY + U * .8, U, '#ff6fa0'); label(T().me, ax, groundY + U * .8, U, '#5aa9f0');
+  if (G.running && G.camera && cur.move){ const away = !seen(); if (away !== frame.away){ frame.away = away; hint(away ? T().back : null); } }
+  drawParts(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- buttons ----------
+function show(id, on){ $(id).classList.toggle('hidden', !on); }
+async function begin(withCamera){
+  audio(); G.watchOnly = !withCamera; show('startScr', false);
+  try { if (document.documentElement.requestFullscreen && !TEST) document.documentElement.requestFullscreen().catch(() => {}); } catch (e){}
+  try { if ('wakeLock' in navigator) navigator.wakeLock.request('screen').catch(() => {}); } catch (e){}
+  if (withCamera && !G.camera) await startCamera();
+  routine();
+}
+$('btnStart').onclick = () => begin(true);
+$('btnNoCam').onclick = () => begin(false);
+$('btnPlay').onclick = goGame;
+$('btnGo').onclick = goGame;
+$('btnAgain').onclick = () => { audio(); routine(); };
+$('btnLang').onclick = () => { SET.lang = SET.lang === 'ar' ? 'en' : 'ar'; save(); applyLang(); if (ac){ loadVoices(SET.lang); loadSong(SET.lang); } };
+$('btnDid').onclick = () => { audio(); cur.skip = true; if (cur.checking) checker.force(); };
+$('btnMute').onclick = () => { audio(); SET.sound = !SET.sound; save(); applyVolumes(); };
+let holdStart = 0, holdT = null;
+function holdTick(){ const p = (performance.now() - holdStart) / 1000; $('gearFill').style.height = Math.min(100, p * 100) + '%'; if (p >= 1){ endHold(); openParent(); } else holdT = requestAnimationFrame(holdTick); }
+function endHold(){ cancelAnimationFrame(holdT); holdT = null; $('gearFill').style.height = '0'; }
+$('btnGear').addEventListener('pointerdown', e => { e.preventDefault(); holdStart = performance.now(); holdT = requestAnimationFrame(holdTick); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('btnGear').addEventListener(ev, endHold));
+function openParent(){ syncParent(); show('parent', true); }
+function syncParent(){
+  document.querySelectorAll('#parent .grp').forEach(g => g.querySelectorAll('.pb').forEach(b => b.classList.toggle('on', SET[g.dataset.k] === b.dataset.v)));
+  document.querySelectorAll('#parent .tog .pb').forEach(b => b.classList.toggle('on', !!SET[b.dataset.k]));
+  $('camInfo').textContent = G.camera ? `Camera: ${CAM.label || CAM.how} · ${CAM.w}×${CAM.h}${CAM.zoom != null ? ' · zoom ' + CAM.zoom : ''} · pose ${poseModel || (window.__fakePose ? 'test' : '-')}` : 'Camera: off';
+  $('stats').textContent = `Stars ${G.stars} · move ${G.step + 1}/${WU.ROUTINE.length} · jump detector ${classifier.calibrated ? 'ready' : 'learning (stand still a moment)'}`;
+}
+document.querySelectorAll('#parent .grp .pb').forEach(b => b.onclick = () => { const k = b.parentElement.dataset.k; SET[k] = b.dataset.v; save(); afterSetting(k); });
+document.querySelectorAll('#parent .tog .pb').forEach(b => b.onclick = () => { const k = b.dataset.k; SET[k] = !SET[k]; save(); afterSetting(k); });
+function afterSetting(k){
+  if (k === 'sens' || k === 'flip'){ classifier.set({sensitivity:SET.sens, flip:SET.flip}); checker.set({sensitivity:SET.sens}); AV.pts = null; updatePip(); }
+  if (k === 'lang'){ applyLang(); if (ac){ loadVoices(SET.lang); loadSong(SET.lang); } }
+  if (k === 'cam' && G.camera) openCamera().then(() => { classifier.resetCalib(); syncParent(); }).catch(() => {});
+  if (k === 'music' || k === 'sound'){ if (SET.music) musicStart(); applyVolumes(); }
+  if (k === 'pip' || k === 'skel') updatePip();
+  syncParent();
+}
+$('pClose').onclick = () => show('parent', false);
+$('pSkip').onclick = () => { show('parent', false); cur.skip = true; if (cur.checking) checker.force(); };
+$('pGame').onclick = goGame;
+$('pRestart').onclick = () => { show('parent', false); audio(); routine(); };
+applyLang(); applyVolumes(); setDots(-1);
+
+// ---------- test hooks (headless tests feed synthetic people) ----------
+window.__wu = {G, cur, SET, SONG, WU, checker, classifier, handlePose, begin, routine, bunnyDo, confetti, flyStar, AV, CAM, say, LINES,
+  get talking(){ return talking; }, get voices(){ return Object.keys(VOICE).length; }, get music(){ return !!musicSrc; }, startCamera, openParent, syncParent};
+</script>
+</body></html>

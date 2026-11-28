@@ -7,3 +7,9 @@ A gentle running game for young children that doubles as exercise. A cute bunny 
 - No game over, slow/normal/fast speeds, big English/Arabic cue words, grown-ups corner (hold ⚙️).
 
 One self-contained `index.html`.
+
+## Copy the Bunny (warm-up) — `warmup.html`
+
+Tap **🐰 WARM-UP** on the start screen. It starts with **Bunny's Song** (about 19 s): Bunny hops in, sings six short lines while the words light up, then gives the moves one at a time — **jump, jump left, jump right, hands on head, hands up, hands down, turn around, then head-shoulders-knees-and-toes**. Two characters on screen: Bunny shows each move, and a cartoon "ME" copies the child's real body live (MediaPipe Pose, all 33 points). Each move is checked from the wrists, elbows, shoulders, hips, knees, ankles and head, scaled to the child's size and held for about half a second (jumps and side jumps use the game's own jump detector). A correct move gets claps, a star chime, a cheer line and a star. No fails: Bunny shows it again (twice), then says "Good try!" and moves on. Grown-up 👍 = "he did it" (skips a move or the song); hold ⚙️ for camera, flip, sensitivity, language and music. At the end, **LET'S PLAY!** goes to the game.
+
+Sources: `src/warmup/*` (built with `build-warmup.sh` in the working folder). Sounds and voice: CC0 music and claps (see `assets/LICENSES.md`), Bunny's voice made ahead of time with the open-source Kokoro (English) and Piper (Arabic) voices (see `voice-warmup/LICENSES.md`).
