@@ -1103,7 +1103,12 @@ const POSE_FPS = 30;   // higher fps = quicker, more accurate small-hop velocity
 const CAL = {active:false, t:0, okFor:0, badFor:0, total:0, msg:'', phase:'stand', hops:0};
 let lastLm = null, lastSeenT = 0, seenSince = 0;
 function calibUi(on){ ['calibBg', 'calibText', 'calibCount'].forEach(id => show(id, on)); show('calibBtns', false); $('pip').classList.toggle('calibview', on); if (on) show('pip', true); }
+// TV-browser mode: the phone (remote.html) sends the body dots, so no camera here
+function startRemoteBody(){
+  audio(); show('setup', false); window.__fakePose = true; G.input = 'body'; calibUi(true); beginCalib(); updatePip();
+}
 async function startBody(){
+  if (window.__remotePose) return startRemoteBody();
   audio(); show('setup', false); calibUi(true); $('calibText').textContent = T().loading; $('calibCount').textContent = '';
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
@@ -1276,7 +1281,7 @@ function updateCalib(dt){
   if (CAL.t >= 3){
     if (classifier.calibrate()){
       // screenshot tests skip the hop lesson so the old stand-in-the-box path still starts the game
-      if (qs.get('test') || window.__fakePose){ CAL.active = false; calibUi(false); startGame('body'); G.input = 'body'; sfx.party(); }
+      if (qs.get('test') || (window.__fakePose && !window.__remotePose)){ CAL.active = false; calibUi(false); startGame('body'); G.input = 'body'; sfx.party(); }
       else beginHopCalib();
     } else { CAL.t = 0; say('still'); }
   }
@@ -1578,5 +1583,156 @@ $('btnTvClip').onclick = () => { audio(); clipStart(); };
 $('btnTvClipYes').onclick = () => clipAnswer(true);
 $('btnTvClipNo').onclick = () => clipAnswer(false);
 Object.assign(window.__game, {CLIP, clipStart, clipStop, TV, tvStart, tvStop, tvDraw, tvWireless, tvBlack});
+
+// ==================== TV-browser mode (kept in its own file; appended to the game AND the warm-up by build.sh / build-warmup.sh) ====================
+// For TVs without AirPlay (G-Guard / any Google TV or Android TV with a web browser): the TV opens this page with ?screen=tv,
+// shows a 4-digit code, and the phone page remote.html (Safari or the iPhone app) connects to it peer-to-peer (WebRTC data channel,
+// PeerJS free public server only for the hello). Only tiny body-dot numbers and button presses travel; no video, nothing uploaded.
+// The TV runs the whole game (sound, scoring, the shared move classifier) exactly as if its own camera saw the child.
+const SCREEN = (() => {
+  const p = new URLSearchParams(location.search);
+  let role = p.get('screen');
+  try {
+    if (role === 'off'){ sessionStorage.removeItem('bd_screen'); sessionStorage.removeItem('bd_code'); role = null; }
+    else if (role) sessionStorage.setItem('bd_screen', role); else role = sessionStorage.getItem('bd_screen');
+  } catch (e){}
+  return {on: role === 'tv', code: (() => { try { return sessionStorage.getItem('bd_code') || ''; } catch (e){ return ''; } })(), conn: null, peer: null,
+          unlocked: false, last: 0, tries: 0};
+})();
+window.__screen = SCREEN;
+if (SCREEN.on){
+  window.__remotePose = true;
+  const st = document.createElement('style'); st.textContent = '#btnTv,#btnTvTop{display:none!important}'; document.head.appendChild(st);
+}
+
+// a "TV with a web browser" link inside the existing TV help popup (game page only)
+(function addTvBrowserLink(){
+  const clip = document.getElementById('tvClipBox'); if (!clip || SCREEN.on) return;
+  const a = document.createElement('a'); a.href = 'remote.html';
+  a.textContent = '📺 My TV has no AirPlay (G-Guard, Android TV, Google TV): use the TV\'s web browser';
+  a.style.cssText = 'display:block;margin-top:1.4vmin;padding:1.4vmin 2vmin;border-radius:3vmin;background:#2e8cf2;color:#fff;font-weight:800;text-decoration:none;text-align:center';
+  clip.parentNode.insertBefore(a, clip.nextSibling);
+})();
+
+function scrEl(){
+  let el = document.getElementById('scrBox'); if (el) return el;
+  el = document.createElement('div'); el.id = 'scrBox';
+  el.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vmin;' +
+    'background:linear-gradient(#bfe8ff,#fff3f8);font-family:inherit;color:#5a4a3a;text-align:center';
+  el.innerHTML = '<div style="font-size:7vmin;font-weight:900;color:#ff6fa0">🐰 Bunny Dash on the TV</div>' +
+    '<div id="scrMsg" style="font-size:3.6vmin;font-weight:700;max-width:80vw"></div>' +
+    '<div id="scrCode" style="font-size:16vmin;font-weight:900;letter-spacing:4vmin;color:#2e8cf2;background:#fff;border-radius:4vmin;padding:1vmin 5vmin;box-shadow:0 1vmin 0 rgba(0,0,0,.08)">····</div>' +
+    '<div id="scrState" style="font-size:3.2vmin;font-weight:700;color:#7a6a5a"></div>' +
+    '<button id="scrOk" style="font-family:inherit;font-weight:900;font-size:4.4vmin;padding:2vmin 7vmin;border:0;border-radius:6vmin;background:#4cc46a;color:#fff;box-shadow:0 1vmin 0 rgba(0,0,0,.14)">🔊 Press OK for sound</button>';
+  document.body.appendChild(el);
+  const ok = el.querySelector('#scrOk');
+  ok.onclick = () => { scrUnlock(); };
+  setTimeout(() => ok.focus(), 300);
+  return el;
+}
+function scrBadge(text){
+  let b = document.getElementById('scrBadge');
+  if (!b){ b = document.createElement('button'); b.id = 'scrBadge';
+    b.style.cssText = 'position:fixed;left:1.5vmin;bottom:1.5vmin;z-index:79;font-family:inherit;font-weight:800;font-size:2.6vmin;padding:1vmin 2.4vmin;border:0;border-radius:3vmin;background:rgba(255,255,255,.88);color:#5a4a3a';
+    b.onclick = () => scrUnlock(); document.body.appendChild(b); }
+  b.textContent = text; b.style.display = text ? '' : 'none';
+}
+function scrUnlock(){
+  SCREEN.unlocked = true;
+  try { if (typeof audio === 'function') audio(); } catch (e){}
+  scrRefresh();
+}
+function scrRefresh(){
+  const L = (typeof SET !== 'undefined' && SET.lang === 'ar');
+  const el = scrEl();
+  const connected = !!(SCREEN.conn && SCREEN.conn.open);
+  el.querySelector('#scrMsg').textContent = L ? 'على الهاتف: افتح «الأرنب السريع» ← «تلفاز بمتصفح» واكتب الرقم:' :
+    'On the phone, open Bunny Dash → “📺 TV with a web browser” and type this number:';
+  el.querySelector('#scrCode').textContent = SCREEN.code || '····';
+  el.querySelector('#scrState').textContent = connected ? (L ? 'الهاتف متصل ✓' : 'Phone connected ✓') : SCREEN.peer && SCREEN.peer.open ? (L ? 'بانتظار الهاتف…' : 'Waiting for the phone…') : (L ? 'جارٍ الاتصال…' : 'Getting ready…');
+  el.querySelector('#scrOk').style.display = SCREEN.unlocked ? 'none' : '';
+  el.style.display = connected && SCREEN.unlocked ? 'none' : 'flex';
+  scrBadge(connected && !SCREEN.unlocked ? '🔊 Press OK for sound' : connected ? '' : '');
+  if (connected && !SCREEN.unlocked){ el.style.display = 'none'; scrBadge('🔊 Press OK on the TV remote for sound'); const b = document.getElementById('scrBadge'); if (b && document.activeElement !== b) b.focus(); }
+}
+function scrLoadPeer(){
+  return new Promise((res, rej) => {
+    if (window.Peer) return res();
+    const s = document.createElement('script'); s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = res; s.onerror = () => { s.remove(); const t = document.createElement('script'); t.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; t.onload = res; t.onerror = rej; document.head.appendChild(t); };
+    document.head.appendChild(s);
+  });
+}
+const SCR_ICE = {iceServers:[{urls:'stun:stun.l.google.com:19302'}, {urls:'stun:stun1.l.google.com:19302'}]};
+async function screenStart(){
+  scrEl(); scrRefresh();
+  try { await scrLoadPeer(); } catch (e){ document.getElementById('scrState').textContent = 'Needs the internet. Check the TV Wi-Fi, then reload.'; return; }
+  const fresh = !SCREEN.code;
+  if (fresh) SCREEN.code = String(1000 + Math.floor(Math.random() * 9000));
+  try { sessionStorage.setItem('bd_code', SCREEN.code); } catch (e){}
+  const peer = new Peer('bunnydash-tv-' + SCREEN.code, {config:SCR_ICE, debug:1});
+  SCREEN.peer = peer;
+  peer.on('open', () => { SCREEN.tries = 0; scrRefresh(); });
+  peer.on('connection', c => {
+    if (SCREEN.conn && SCREEN.conn.open) try { SCREEN.conn.close(); } catch (e){}
+    SCREEN.conn = c;
+    c.on('open', () => { scrRefresh(); scrSend({t:'hello', page:scrPage()}); });
+    c.on('data', scrOnData);
+    c.on('close', () => { if (SCREEN.conn === c) SCREEN.conn = null; scrRefresh(); });
+    c.on('error', () => {});
+  });
+  peer.on('disconnected', () => { try { peer.reconnect(); } catch (e){} });
+  peer.on('error', e => {
+    if (e && e.type === 'unavailable-id'){
+      // after moving between the game and the warm-up the old page may still hold the number for a few seconds
+      try { peer.destroy(); } catch (x){}
+      if (++SCREEN.tries > 8){ SCREEN.code = ''; try { sessionStorage.removeItem('bd_code'); } catch (x){} }
+      setTimeout(screenStart, 1500); return;
+    }
+    if (e && (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed')){
+      try { peer.destroy(); } catch (x){} setTimeout(screenStart, 3000);
+    }
+  });
+  addEventListener('pagehide', () => { try { peer.destroy(); } catch (e){} });
+}
+function scrPage(){ return /warmup\.html/.test(location.pathname) ? 'warmup' : 'game'; }
+function scrSend(m){ try { if (SCREEN.conn && SCREEN.conn.open) SCREEN.conn.send(m); } catch (e){} }
+function scrVisible(el){ if (!el) return false; const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 2 && r.height > 2 && s.display !== 'none' && s.visibility !== 'hidden' && r.bottom > 0 && r.top < innerHeight; }
+function scrOnData(m){
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'p'){
+    SCREEN.last = performance.now();
+    if (m.w && m.h && (CAM.w !== m.w || CAM.h !== m.h)){ CAM.w = m.w; CAM.h = m.h; CAM.label = 'phone camera'; try { if (typeof fitPip === 'function') fitPip(); else $('pip').style.aspectRatio = (m.w / m.h).toFixed(4); } catch (e){} }
+    let lm = null;
+    if (m.l && m.l.length >= 33 * 4){ lm = []; for (let i = 0; i < m.l.length; i += 4) lm.push({x:m.l[i], y:m.l[i + 1], z:m.l[i + 2], visibility:m.l[i + 3]}); }
+    try { handlePose(lm, performance.now()); } catch (e){ console.warn('remote pose', e); }
+    return;
+  }
+  if (m.t === 'c'){
+    const a = m.a; let did = 'nothing';
+    const tap = sel => { for (const s of sel){ const el = typeof s === 'string' ? document.querySelector(s) : s; if (scrVisible(el)){ el.click(); return el.id || 'button'; } } return 'nothing'; };
+    if (a === 'play'){ const go = [...document.querySelectorAll('body > div button.big.green')].find(scrVisible); did = tap([go, '#btnGo', '#btnStart', '#btnBody', '#btnRetry'].filter(Boolean)); }
+    else if (a === 'touch') did = tap(['#btnTouch']);
+    else if (a === 'did') did = tap(['#btnDid', '#btnSkipHops']);
+    else if (a === 'sound'){ const b = document.getElementById('btnMute'); if (b){ b.click(); did = 'sound'; } }
+    else if (a === 'lang'){ const b = document.getElementById('btnLang'); if (b){ b.click(); did = 'lang'; scrRefresh(); } }
+    else if (a === 'warm'){ try { if (typeof save === 'function') save(); } catch (e){} location.href = 'warmup.html'; did = 'warm'; }
+    else if (a === 'home'){ try { if (typeof save === 'function') save(); } catch (e){} location.href = 'index.html'; did = 'home'; }
+    else if (a === 'flip'){ SET.flip = !SET.flip; try { if (typeof save === 'function') save(); } catch (e){} try { afterSetting('flip'); } catch (e){ classifier.set({sensitivity:SET.sens, flip:SET.flip}); } did = 'flip ' + SET.flip; }
+    else if (a === 'sens'){ const order = ['low', 'mid', 'high']; const i = order.indexOf(SET.sens); SET.sens = order[(i + 1) % 3] || 'mid'; try { if (typeof save === 'function') save(); } catch (e){} try { afterSetting('sens'); } catch (e){ classifier.set({sensitivity:SET.sens, flip:SET.flip}); } did = 'sens ' + SET.sens; }
+    scrSend({t:'ack', a, did, flip:!!SET.flip, sens:SET.sens});
+  }
+}
+// tell the phone what the TV is asking for (e.g. "Step back so I can see your feet")
+setInterval(() => {
+  if (!SCREEN.on || !(SCREEN.conn && SCREEN.conn.open)) return;
+  const pick = ids => { for (const id of ids){ const el = document.getElementById(id); if (scrVisible(el) && el.textContent.trim()) return el.textContent.trim(); } return ''; };
+  scrSend({t:'s', page:scrPage(), say:pick(['calibText', 'pauseText', 'hint', 'word']).slice(0, 120), flip:!!SET.flip, sens:SET.sens, stars:(typeof G !== 'undefined' && G.stars) || 0});
+}, 700);
+if (SCREEN.on){
+  // the TV's remote OK button / D-pad also work: keep focus on something pressable
+  addEventListener('keydown', e => { if ((e.key === 'Enter' || e.keyCode === 23) && !SCREEN.unlocked) scrUnlock(); }, true);
+  screenStart();
+}
 </script>
 </body></html>

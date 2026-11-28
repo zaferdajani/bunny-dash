@@ -16,3 +16,9 @@ Sources: `src/warmup/*` (built with `build-warmup.sh` in the working folder). So
 
 ## TV video test
 `tv/airplay-check.mp4` is a real 12-second Bunny video (H.264, 1280x720). The "📼 Test: bunny video on the TV" button in the Send to TV popup sends it over AirPlay to check that the TV accepts AirPlay videos. A live game can't be sent this way, because AirPlay makes the TV download the video itself. The game still goes to the TV through Screen Mirroring.
+
+## TV with a web browser (G-Guard, Google TV, Android TV — no AirPlay needed)
+- On the TV: open a web browser (e.g. **TV Bro** from Google Play) and go to `zaferdajani.github.io/bunny-dash/tv.html`. The TV shows a 4-digit number and runs the whole game (sound, scoring, warm-up).
+- On the phone: open `zaferdajani.github.io/bunny-dash/remote.html` (Safari) or, in the iPhone app, tap 📺 → **My TV has no AirPlay (G-Guard)**. Type the number. The phone is the camera and the remote (PLAY, WARM-UP, He did it, Start, Sound, ع/EN, Flip, Sensitivity).
+- Only the 33 body dots (small numbers, ~30 per second) go from the phone to the TV, peer-to-peer over the home Wi-Fi (WebRTC data channel). The free public PeerJS server is used only to say hello. No video leaves the phone; nothing is paid for.
+- Sources: `src/5-screen.js` (TV side, appended to the game and the warm-up), `src/remote.html` (phone side).

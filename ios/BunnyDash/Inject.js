@@ -5,11 +5,17 @@
   const post = m => { try { webkit.messageHandlers.bd.postMessage(m); } catch (e){} };
   const css = document.createElement('style');
   css.textContent =
-    'html.bd-app #btnTv,html.bd-app #btnTvTop{display:none!important}' +             // the app does the TV part itself
+    'html.bd-tv #btnTv,html.bd-tv #btnTvTop{display:none!important}' +              // no TV button on the TV itself
     'html.bd-tv #pip{opacity:0!important;pointer-events:none!important}' +           // the TV shows only the game (camera stays working)
     'html.bd-tv #rotate{display:none!important}';
   document.documentElement.appendChild(css);
   document.documentElement.classList.add('bd-app');
+
+  // the game's 📺 buttons open the app's own TV help (AirPlay TV, or G-Guard / Google TV through the TV's browser)
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest('#btnTv,#btnTvTop');
+    if (b){ e.preventDefault(); e.stopImmediatePropagation(); post({t:'tvhelp'}); }
+  }, true);
 
   // ---- taps from the phone's small TV picture (fx, fy are 0..1 of the game screen) ----
   let downEl = null;

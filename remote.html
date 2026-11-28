@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Bunny Dash · phone camera for a TV browser</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;background:#fff8ef;color:#5a4a3a;padding:max(12px,env(safe-area-inset-top)) 14px 24px}
+  h1{font-size:24px;margin:4px 0 8px;text-align:center}
+  .card{background:#fff;border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 3px 0 rgba(0,0,0,.06)}
+  ol{margin:6px 0 0;padding-left:22px;font-size:16px;line-height:1.45} li{margin:4px 0}
+  code{background:#eef6ff;border-radius:6px;padding:1px 5px;font-size:15px;word-break:break-all}
+  .row{display:flex;gap:8px;align-items:center;justify-content:center}
+  #code{font:900 40px ui-rounded,system-ui;letter-spacing:12px;text-align:center;width:200px;border:3px solid #2e8cf2;border-radius:16px;padding:6px;color:#2e8cf2}
+  button{font:800 18px ui-rounded,system-ui;border:0;border-radius:16px;padding:14px 10px;color:#fff;background:#2e8cf2;min-height:56px}
+  .green{background:#4cc46a}.pink{background:#ff6fa0}.grey{background:#9a9aa8}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  #state{font-weight:800;text-align:center;font-size:18px;margin:6px 0}
+  #tvsay{text-align:center;font-size:16px;min-height:22px;color:#2e8cf2;font-weight:700}
+  #camBox{position:relative;background:#20263a;border-radius:16px;overflow:hidden;aspect-ratio:16/9}
+  #camBox video,#camBox canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  #see{text-align:center;font-weight:800;margin-top:6px}
+  .hidden{display:none!important}
+  small{color:#8a7a6a}
+  a{color:#2e8cf2}
+</style></head>
+<body>
+<h1>📺 Bunny Dash on a TV with a web browser</h1>
+
+<div class="card" id="howCard">
+  <b>For TVs without AirPlay</b> (G-Guard, Google TV, Android TV). The TV runs the game; this phone is the camera.
+  <ol>
+    <li>On the TV, open a web browser (for example <b>TV Bro</b> from the Google Play Store) and go to<br><code>zaferdajani.github.io/bunny-dash/tv.html</code></li>
+    <li>The TV shows a 4-digit number. Type it here and tap <b>Connect</b>.</li>
+    <li>Press <b>OK</b> on the TV remote once, so the TV can play sound.</li>
+    <li>Stand the phone 2–3 m from Minu, back camera facing him.</li>
+  </ol>
+</div>
+
+<div class="card">
+  <div class="row"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off"></div>
+  <div class="row" style="margin-top:10px"><button id="btnConnect" class="green" style="flex:1">🔗 Connect</button></div>
+  <div id="state">Not connected</div>
+  <div id="tvsay"></div>
+</div>
+
+<div class="card">
+  <div class="grid">
+    <button class="green" data-a="play">▶️ PLAY</button>
+    <button class="pink" data-a="warm">🐰 WARM-UP</button>
+    <button data-a="did">👍 He did it</button>
+    <button data-a="home">🏠 Start</button>
+    <button data-a="sound">🔊 Sound</button>
+    <button data-a="lang">ع / EN</button>
+    <button data-a="flip">⇄ Flip</button>
+    <button data-a="sens" id="btnSens">🎯 Sensitivity</button>
+    <button data-a="touch" class="grey">👆 Tap play</button>
+  </div>
+</div>
+
+<div class="card">
+  <div id="camBox"><video id="video" playsinline muted></video><canvas id="skel"></canvas></div>
+  <div id="see">The camera starts when you tap Connect.</div>
+  <div class="row" style="margin-top:8px"><button id="btnLens" class="grey" style="flex:1">📷 Lens: wide</button></div>
+  <small>The camera picture stays on this phone. Only the body dots (numbers) go to the TV, directly over your Wi-Fi.</small>
+</div>
+<p style="text-align:center"><a href="index.html">⬅ Back to the game on this phone</a></p>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const video = $('video'), skel = $('skel'), sctx = skel.getContext('2d');
+const ICE = {iceServers:[{urls:'stun:stun.l.google.com:19302'}, {urls:'stun:stun1.l.google.com:19302'}]};
+const R = {peer:null, conn:null, code:localStorage.getItem('bd_remote_code') || '', want:false, lens:localStorage.getItem('bd_remote_lens') || 'wide', stream:null, lmk:null, poseOn:false, n:0, lastSent:0};
+$('code').value = R.code;
+$('btnLens').textContent = '📷 Lens: ' + R.lens;
+const setState = (t, c) => { $('state').textContent = t; $('state').style.color = c || '#5a4a3a'; };
+
+// ---------- connection (PeerJS free public server only for the hello; then phone ↔ TV directly) ----------
+async function ensurePeer(){
+  if (!window.Peer){ await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+  if (R.peer && !R.peer.destroyed){ if (R.peer.disconnected) try { R.peer.reconnect(); } catch (e){} return R.peer; }
+  R.peer = new Peer(undefined, {config:ICE, debug:1});
+  await new Promise((res, rej) => { R.peer.once('open', res); R.peer.once('error', rej); setTimeout(() => rej(new Error('timeout')), 12000); });
+  R.peer.on('disconnected', () => { try { R.peer.reconnect(); } catch (e){} });
+  R.peer.on('error', e => { if (e.type === 'peer-unavailable'){ setState('The TV number was not found. Check the number on the TV.', '#e04a6a'); } });
+  return R.peer;
+}
+async function connect(){
+  const code = ($('code').value || '').replace(/\D/g, '');
+  if (code.length !== 4){ setState('Type the 4 numbers shown on the TV.', '#e04a6a'); return; }
+  R.code = code; localStorage.setItem('bd_remote_code', code); R.want = true;
+  startCamera();
+  setState('Connecting…');
+  let peer; try { peer = await ensurePeer(); } catch (e){ setState('No internet? Check the Wi-Fi and try again.', '#e04a6a'); scheduleRetry(); return; }
+  if (R.conn) try { R.conn.close(); } catch (e){}
+  const c = peer.connect('bunnydash-tv-' + code, {reliable:false, serialization:'json'});
+  R.conn = c;
+  c.on('open', () => { setState('✅ Connected to the TV', '#2f9e50'); R.tries = 0; });
+  c.on('data', onData);
+  c.on('close', () => { if (R.conn === c){ R.conn = null; setState('TV disconnected. Reconnecting…', '#e09a00'); scheduleRetry(); } });
+  c.on('error', () => {});
+  setTimeout(() => { if (R.conn === c && !c.open){ setState('Still looking for the TV…', '#e09a00'); scheduleRetry(); } }, 9000);
+}
+let retryT = null;
+function scheduleRetry(){ clearTimeout(retryT); if (R.want) retryT = setTimeout(() => { if (!(R.conn && R.conn.open)) connect(); }, 2500); }
+function send(m){ try { if (R.conn && R.conn.open){ R.conn.send(m); return true; } } catch (e){} return false; }
+function onData(m){
+  if (!m) return;
+  if (m.t === 's'){ $('tvsay').textContent = m.say ? 'TV: ' + m.say : ''; if (m.sens) $('btnSens').textContent = '🎯 ' + m.sens; }
+  if (m.t === 'ack' && m.sens) $('btnSens').textContent = '🎯 ' + m.sens;
+  if (m.t === 'hello' || m.t === 'ack' || m.t === 's') R.lastHeard = performance.now();
+}
+$('btnConnect').onclick = connect;
+$('code').addEventListener('input', () => { const v = $('code').value.replace(/\D/g, '').slice(0, 4); $('code').value = v; if (v.length === 4 && !(R.conn && R.conn.open)) connect(); });
+document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { if (!send({t:'c', a:b.dataset.a})) setState('Not connected to the TV yet.', '#e04a6a'); });
+// when the TV moves between the game and the warm-up, its page reloads: reconnect on our own
+setInterval(() => { if (R.want && !(R.conn && R.conn.open)) scheduleRetry(); }, 4000);
+
+// ---------- camera + body dots (same set-up as the game) ----------
+const RES = {width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30}};
+const CAM = {w:0, h:0, label:''};
+const gum = v => navigator.mediaDevices.getUserMedia({video:v, audio:false});
+function pickWide(devs){ const back = devs.filter(d => d.kind === 'videoinput' && !/front|user|facetime/i.test(d.label));
+  return back.find(d => /ultra/i.test(d.label)) || back.find(d => /dual wide|triple/i.test(d.label)) || null; }
+async function openCamera(){
+  if (R.stream) R.stream.getTracks().forEach(t => t.stop());
+  const facing = R.lens === 'front' ? 'user' : 'environment';
+  try { R.stream = await gum(Object.assign({facingMode:{ideal:facing}}, RES)); } catch (e){ R.stream = await gum({facingMode:facing}); }
+  if (R.lens === 'wide' && navigator.mediaDevices.enumerateDevices){
+    try { const devs = await navigator.mediaDevices.enumerateDevices(), pick = pickWide(devs), now = R.stream.getVideoTracks()[0].getSettings().deviceId;
+      if (pick && pick.deviceId && pick.deviceId !== now){ R.stream.getTracks().forEach(t => t.stop());
+        try { R.stream = await gum(Object.assign({deviceId:{exact:pick.deviceId}}, RES)); } catch (e){ R.stream = await gum(Object.assign({facingMode:{ideal:facing}}, RES)); } }
+    } catch (e){}
+  }
+  const tr = R.stream.getVideoTracks()[0];
+  try { const caps = tr.getCapabilities ? tr.getCapabilities() : {}; if (caps.zoom && R.lens !== 'front') await tr.applyConstraints({advanced:[{zoom:R.lens === 'wide' ? caps.zoom.min : Math.max(caps.zoom.min, Math.min(1, caps.zoom.max))}]}); } catch (e){}
+  CAM.label = tr.label || '';
+  video.srcObject = R.stream; await video.play().catch(() => {});
+  await new Promise(r => { if (video.videoWidth) r(); else { video.onloadedmetadata = r; setTimeout(r, 1500); } });
+  CAM.w = video.videoWidth; CAM.h = video.videoHeight;
+  $('camBox').style.aspectRatio = (CAM.w && CAM.h ? CAM.w / CAM.h : 16 / 9).toFixed(4);
+  const mirror = R.lens === 'front'; video.style.transform = skel.style.transform = mirror ? 'scaleX(-1)' : '';
+}
+let vision = null, files = null;
+async function loadPose(){
+  if (!vision){ vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    files = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'); }
+  const url = k => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${k}/float16/1/pose_landmarker_${k}.task`;
+  for (const [k, d] of [['lite', 'GPU'], ['lite', 'CPU']]){
+    try { R.lmk = await vision.PoseLandmarker.createFromOptions(files, {baseOptions:{modelAssetPath:url(k), delegate:d}, runningMode:'VIDEO', numPoses:1,
+      minPoseDetectionConfidence:.4, minPosePresenceConfidence:.4, minTrackingConfidence:.4}); return; } catch (e){ console.warn('pose', k, d, e); }
+  }
+  throw new Error('pose model failed');
+}
+let starting = null;
+function startCamera(){
+  if (starting) return starting;
+  $('see').textContent = 'Starting the camera…';
+  starting = (async () => {
+    try { await openCamera(); if (!R.lmk) await loadPose(); R.poseOn = true; loop(); $('see').textContent = 'Camera on.'; }
+    catch (e){ console.warn(e); $('see').textContent = '⚠️ Camera did not start: ' + (e.message || e); starting = null; }
+  })();
+  return starting;
+}
+function loop(){
+  if (!R.poseOn) return;
+  const t0 = performance.now();
+  if (R.lmk && video.readyState >= 2){
+    let res = null; try { res = R.lmk.detectForVideo(video, t0); } catch (e){}
+    const lm = res && res.landmarks && res.landmarks[0] || null;
+    draw(lm);
+    let flat = null;
+    if (lm){ flat = new Array(lm.length * 4); for (let i = 0; i < lm.length; i++){ const q = lm[i];
+      flat[i * 4] = +q.x.toFixed(4); flat[i * 4 + 1] = +q.y.toFixed(4); flat[i * 4 + 2] = +(q.z || 0).toFixed(3); flat[i * 4 + 3] = +(q.visibility ?? 1).toFixed(2); } }
+    send({t:'p', w:CAM.w, h:CAM.h, l:flat});
+  }
+  setTimeout(loop, Math.max(5, 33 - (performance.now() - t0)));
+}
+function draw(lm){
+  const ar = CAM.w && CAM.h ? CAM.w / CAM.h : 16 / 9, w = skel.width = 480, h = skel.height = Math.round(480 / ar);
+  sctx.clearRect(0, 0, w, h);
+  if (!lm){ $('see').textContent = '🔴 I can\'t see Minu. Point the camera at him.'; return; }
+  const vis = i => lm[i] && (lm[i].visibility ?? 1) > .3;
+  const B = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32], [0, 7], [0, 8]];
+  sctx.lineCap = 'round'; sctx.lineWidth = 5; sctx.strokeStyle = '#ffd23f';
+  for (const [a, b] of B) if (vis(a) && vis(b)){ sctx.beginPath(); sctx.moveTo(lm[a].x * w, lm[a].y * h); sctx.lineTo(lm[b].x * w, lm[b].y * h); sctx.stroke(); }
+  for (let i = 0; i < lm.length; i++){ if (!vis(i)) continue; sctx.fillStyle = i > 10 ? '#ff6fa0' : '#7fd6ff'; sctx.beginPath(); sctx.arc(lm[i].x * w, lm[i].y * h, i > 10 ? 5 : 3, 0, 7); sctx.fill(); }
+  const full = [0, 11, 12, 23, 24, 27, 28].every(vis) && [0, 27, 28].every(i => lm[i].y > .01 && lm[i].y < .99);
+  $('see').textContent = full ? '✅ I can see all of Minu.' : '🟡 Step back so I can see all of him, head to feet.';
+}
+$('btnLens').onclick = async () => {
+  R.lens = R.lens === 'wide' ? 'back' : R.lens === 'back' ? 'front' : 'wide'; localStorage.setItem('bd_remote_lens', R.lens);
+  $('btnLens').textContent = '📷 Lens: ' + R.lens;
+  if (R.stream) try { await openCamera(); } catch (e){ $('see').textContent = '⚠️ ' + e.message; }
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && R.want && !(R.conn && R.conn.open)) connect(); });
+window.__remote = R;
+</script>
+</body></html>

@@ -92,9 +92,10 @@ final class PhoneViewController: UIViewController {
 
     @objc func showTVHelp() {
         let a = UIAlertController(title: "Show Bunny on the TV",
-            message: "1. Put the iPhone and the LG TV on the same Wi-Fi.\n2. Swipe down from the top-right corner of the iPhone.\n3. Tap Screen Mirroring (two rectangles) and pick your LG TV.\n4. Come back to Bunny Dash. The TV shows only the game. The phone becomes the camera and the controls.\n\nTip: stand the phone 2 to 3 metres from Minu, back camera facing him.",
+            message: "For an AirPlay TV (like LG):\n1. Put the iPhone and the LG TV on the same Wi-Fi.\n2. Swipe down from the top-right corner of the iPhone.\n3. Tap Screen Mirroring (two rectangles) and pick your LG TV.\n4. Come back to Bunny Dash. The TV shows only the game. The phone becomes the camera and the controls.\n\nTip: stand the phone 2 to 3 metres from Minu, back camera facing him.\n\nG-Guard or another Google TV without AirPlay: tap “My TV has no AirPlay”. The TV opens Bunny Dash in its web browser and this phone becomes the camera.",
             preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "OK", style: .default))
+        a.addAction(UIAlertAction(title: "My TV has no AirPlay (G-Guard)", style: .default) { _ in Hub.shared.openTVBrowserRemote() })
+        a.addAction(UIAlertAction(title: "OK", style: .cancel))
         (presentedViewController ?? self).present(a, animated: true)
     }
 

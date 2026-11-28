@@ -108,6 +108,10 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         }
     }
 
+    /// G-Guard / Google TV: the TV opens the game in its own web browser; this phone runs remote.html (camera + buttons).
+    func openTVBrowserRemote() {
+        if let u = URL(string: "https://zaferdajani.github.io/bunny-dash/remote.html?app=ios") { webView.load(URLRequest(url: u)) }
+    }
     // MARK: remote control from the phone
     func tap(_ fx: CGFloat, _ fy: CGFloat, _ phase: String) {
         webView.evaluateJavaScript(String(format: "window.__bdTap && window.__bdTap(%.4f,%.4f,'%@')", fx, fy, phase), completionHandler: nil)
@@ -128,6 +132,8 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         case "page":
             applyMode()
             phone?.pageChanged((m["page"] as? String) ?? "")
+        case "tvhelp":
+            phone?.showTVHelp()
         case "retry":
             load()
         default: break

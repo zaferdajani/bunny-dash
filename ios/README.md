@@ -40,6 +40,18 @@ Same steps, but skip step 1: download **Sideloadly for Mac** from sideloadly.io,
 3. Open Bunny Dash. The TV shows only the game. The phone shows "Bunny is on the TV", a small picture of the TV (tap it to press the TV's buttons), the camera with Minu's dots, and buttons: PLAY, WARM-UP, He did it, Settings, Sound, ع / EN, Start.
 4. Stand the phone 2 to 3 metres from Minu, back camera facing him.
 
+## G-Guard TV (Google TV, no AirPlay)
+
+G-Guard TVs run Google TV with Chromecast built in, but no AirPlay, so the "TV shows only the game" trick above does not work on them. Use the TV's web browser instead:
+
+1. On the G-Guard TV: open the **Google Play Store**, search **TV Bro**, install it (free). Open TV Bro and type `zaferdajani.github.io/bunny-dash/tv.html` (do this once, then save it as a bookmark).
+2. The TV shows a 4-digit number.
+3. On the iPhone: open Bunny Dash, tap the 📺 button on the start screen → **My TV has no AirPlay (G-Guard)**. (Or in Safari: `zaferdajani.github.io/bunny-dash/remote.html`.) Type the number.
+4. Press **OK** on the TV remote once so the TV can play sound.
+5. Use the phone buttons (PLAY, WARM-UP, He did it…). Stand the phone 2–3 m from Minu, back camera facing him.
+
+The phone and the TV must be on the same Wi-Fi. Only body dots (numbers) go to the TV, no video.
+
 ## How it works (for developers)
 
 - `BunnyDash/` UIKit app, iOS 16+. One `WKWebView` runs the live web game (https://zaferdajani.github.io/bunny-dash/, MediaPipe Pose from its CDN), so game updates reach the app without reinstalling. It needs the internet.
