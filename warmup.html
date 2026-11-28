@@ -815,7 +815,7 @@ async function waitDone(ms, alive){
 async function praise(i){
   cur.checking = false; cur.result[i] = true; G.stars++; $('starN').textContent = G.stars;
   $('stars').classList.add('bump'); setTimeout(() => $('stars').classList.remove('bump'), 250);
-  sfx.chime(); sfx.clap(); confetti(60); flyStar(); bunnyDo('clap'); fx.sparkle = 1.2;
+  sfx.chime(); sfx.clap(); confetti(60); flyStar(); bunnyDo('clap'); fx.sparkle = 1.2; setExpr('win', 1600);
   await say('yay' + (1 + (G.stars - 1) % 5));
   await sleep(450);
 }
@@ -1032,12 +1032,120 @@ function drawBg(now){
   for (let i = 0; i < 14; i++){ const x = (i * 97 % 100) / 100 * W, y = H * (.7 + (i * 37 % 25) / 100); ctx.fillStyle = ['#ff6fa0', '#ffd23f', '#fff', '#b98cff'][i % 4];
     for (let k = 0; k < 5; k++){ ctx.beginPath(); ctx.arc(x + Math.cos(k * 1.26) * 5, y + Math.sin(k * 1.26) * 5, 4, 0, 7); ctx.fill(); } ctx.fillStyle = '#ffb400'; ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill(); }
 }
+
+// Cute kids'-TV / Pixar-style face for the cartoon ME. Drawn in the head's local space (already translated + tilted).
+// Pose still drives the head: size, tilt and facing come from the body tracker. No real photo is used.
+function drawKidFace(R, o){
+  const win = o.expr === 'win' || (o.expr == null && fx.sparkle > 0);
+  const now = o.now || 0;
+  const blink = o.expr === 'blink' || (!win && (now % 3800) < 160);
+  const talk = !!o.talk && !win;
+  const hair = '#6b3e28', hairLite = '#8a5536';
+  if (o.facing <= 0){
+    // back of the head: soft hair and a little tuft, ears peeking out
+    ctx.fillStyle = '#ffd2ad'; ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .07;
+    for (const s of [-1, 1]){ ctx.beginPath(); ctx.ellipse(s * R * .9, -R * .02, R * .2, R * .26, s * .2, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.ellipse(0, -R * .08, R * 1.05, R * 1.08, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-R * .12, -R * 1.0); ctx.quadraticCurveTo(-R * .4, -R * 1.5, R * .02, -R * 1.38); ctx.quadraticCurveTo(R * .22, -R * 1.2, R * .1, -R * .98); ctx.closePath(); ctx.fill();
+    return;
+  }
+  // little ears peeking out of the hair (not earmuffs)
+  ctx.fillStyle = '#ffd2ad'; ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .06;
+  for (const s of [-1, 1]){
+    ctx.beginPath(); ctx.ellipse(s * R * .96, -R * .18, R * .14, R * .2, s * .25, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffc09a'; ctx.beginPath(); ctx.ellipse(s * R * .97, -R * .16, R * .06, R * .1, s * .25, 0, 7); ctx.fill(); ctx.fillStyle = '#ffd2ad';
+  }
+  // soft hair cap + rounded bangs (kept high so they don't look like glasses) + a little tuft
+  ctx.fillStyle = hair;
+  ctx.beginPath();
+  ctx.moveTo(-R * .98, -R * .08);
+  ctx.quadraticCurveTo(-R * 1.16, -R * .9, 0, -R * 1.18);
+  ctx.quadraticCurveTo(R * 1.16, -R * .9, R * .98, -R * .08);
+  ctx.quadraticCurveTo(R * .78, -R * .4, R * .5, -R * .5);
+  ctx.quadraticCurveTo(R * .25, -R * .34, 0, -R * .48);
+  ctx.quadraticCurveTo(-R * .25, -R * .34, -R * .5, -R * .5);
+  ctx.quadraticCurveTo(-R * .78, -R * .4, -R * .98, -R * .08);
+  ctx.closePath(); ctx.fill();
+  // soft floppy tuft
+  ctx.beginPath();
+  ctx.moveTo(-R * .18, -R * 1.0);
+  ctx.quadraticCurveTo(-R * .55, -R * 1.28, -R * .28, -R * 1.5);
+  ctx.quadraticCurveTo(R * .12, -R * 1.45, R * .08, -R * 1.12);
+  ctx.quadraticCurveTo(-R * .02, -R * 1.18, -R * .18, -R * 1.0);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = hairLite;
+  ctx.beginPath(); ctx.ellipse(-R * .2, -R * .72, R * .16, R * .09, -.5, 0, 7); ctx.fill();
+
+  // brows
+  ctx.strokeStyle = '#5a3218'; ctx.lineWidth = R * .07; ctx.lineCap = 'round';
+  for (const s of [-1, 1]){
+    const y = -R * (win ? .5 : .46);
+    ctx.beginPath(); ctx.moveTo(s * R * .16, y + R * .05); ctx.quadraticCurveTo(s * R * .36, y - R * (win ? .08 : .035), s * R * .58, y + R * .02); ctx.stroke();
+  }
+
+  // eyes
+  const eX = R * .38, eY = -R * .04, eW = R * .28, eH = win ? R * .15 : R * .3;
+  if (blink){
+    ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .07; ctx.lineCap = 'round';
+    for (const s of [-1, 1]){
+      ctx.beginPath(); ctx.moveTo(s * eX - eW, eY); ctx.quadraticCurveTo(s * eX, eY + eH * .5, s * eX + eW, eY); ctx.stroke();
+    }
+  } else {
+    for (const s of [-1, 1]){
+      const ix = s * eX, iy = eY + (win ? R * .02 : 0);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.ellipse(ix, eY, eW, eH, 0, 0, 7); ctx.fill();
+      const ir = Math.min(eW, eH) * .7;
+      const g = ctx.createRadialGradient(ix - ir * .2, iy - ir * .18, ir * .12, ix, iy, ir);
+      g.addColorStop(0, '#f0b56a'); g.addColorStop(.4, '#c27432'); g.addColorStop(1, '#6b3a14');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ix, iy, ir, 0, 7); ctx.fill();
+      ctx.fillStyle = '#2a160c'; ctx.beginPath(); ctx.arc(ix, iy, ir * .4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(ix - ir * .32, iy - ir * .36, ir * .3, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(ix + ir * .24, iy + ir * .2, ir * .12, 0, 7); ctx.fill();
+      if (win){
+        ctx.fillStyle = '#ffd2ad';
+        ctx.beginPath(); ctx.ellipse(ix, eY + eH * 1.05, eW * 1.1, eH * .75, 0, Math.PI, 0, true); ctx.fill();
+      }
+      // soft upper lid (no full ring, so they don't look like glasses)
+      ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .055; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.ellipse(ix, eY, eW, eH, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    }
+  }
+
+  // rosy cheeks (a little rosier on a win)
+  ctx.fillStyle = win ? 'rgba(255,110,130,.55)' : 'rgba(255,130,150,.48)';
+  for (const s of [-1, 1]){ ctx.beginPath(); ctx.ellipse(s * R * .58, R * .3, R * .24, R * .16, 0, 0, 7); ctx.fill(); }
+
+  // tiny rounded nose
+  ctx.fillStyle = '#eba07e'; ctx.beginPath(); ctx.ellipse(0, R * .16, R * .11, R * .085, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-R * .03, R * .11, R * .035, R * .025, 0, 0, 7); ctx.fill();
+
+  // mouth
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const open = talk ? (Math.sin(now / 70) * .5 + .5) : 0;
+  if (win){
+    ctx.fillStyle = '#c0395f';
+    ctx.beginPath(); ctx.moveTo(-R * .3, R * .38); ctx.quadraticCurveTo(0, R * .72, R * .3, R * .38); ctx.quadraticCurveTo(0, R * .48, -R * .3, R * .38); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-R * .18, R * .4); ctx.lineTo(-R * .18, R * .48); ctx.lineTo(R * .18, R * .48); ctx.lineTo(R * .18, R * .4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff7a9a'; ctx.beginPath(); ctx.ellipse(0, R * .58, R * .12, R * .07, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .05;
+    ctx.beginPath(); ctx.moveTo(-R * .3, R * .38); ctx.quadraticCurveTo(0, R * .72, R * .3, R * .38); ctx.stroke();
+  } else if (open > .2){
+    ctx.fillStyle = '#c0395f'; ctx.beginPath(); ctx.ellipse(0, R * .44, R * .16, R * .1 + R * .1 * open, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .05; ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .08;
+    ctx.beginPath(); ctx.arc(0, R * .28, R * .2, .22 * Math.PI, .78 * Math.PI); ctx.stroke();
+  }
+}
 // a cartoon figure from rig points (body units, origin = hip middle, y down, screen/mirror x)
 function figure(p, o){
   const U = o.U, X = v => o.x + v[0] * U, Y = v => o.y + v[1] * U;
   const has = j => p[j] && (p[j][2] ?? 1) > .15;
   const kid = o.skin === 'kid';
-  const C = kid ? {out:'#3d3d5c', skin:'#ffd2ad', shirt:'#5aa9f0', pants:'#3d5a99', shoe:'#ff6fa0', hair:'#5a3b2a', belly:null}
+  const C = kid ? {out:'#3d3d5c', skin:'#ffd2ad', shirt:'#5aa9f0', pants:'#3d5a99', shoe:'#ff6fa0', hair:'#6b3e28', belly:null}
                 : {out:'#8f7fb0', skin:'#ffffff', shirt:'#ffffff', pants:'#ffffff', shoe:'#ffffff', hair:null, belly:'#ffe3ee'};
   const ow = U * .07, ops = [];
   const line = (js, w, c) => { const pts = js.filter(has).map(j => [X(p[j]), Y(p[j])]); if (pts.length >= 2) ops.push({t:'l', pts, w:w * U, c}); };
@@ -1047,7 +1155,7 @@ function figure(p, o){
   const sh = has(11) && has(12) ? [(p[11][0] + p[12][0]) / 2, (p[11][1] + p[12][1]) / 2] : [0, -1];
   let hc = has(7) && has(8) ? [(p[7][0] + p[8][0]) / 2, (p[7][1] + p[8][1]) / 2 - .06] : has(0) ? [p[0][0], p[0][1] - .1] : [sh[0], sh[1] - .55];
   const tilt = has(11) && has(12) ? Math.atan2(p[12][1] - p[11][1], p[12][0] - p[11][0]) * (o.facing < 0 ? -1 : 1) : 0;
-  const R = (kid ? .44 : .46) * U, hx = X(hc), hy = Y(hc);
+  const R = (kid ? .58 : .46) * U, hx = X(hc), hy = Y(hc) - (kid ? .08 * U : 0);
   // legs, then body, arms, head
   line([23, 25, 27], .26, C.pants); line([24, 26, 28], .26, C.pants);
   for (const [a, f] of [[27, 31], [28, 32]]) if (has(a)){ const dir = (a === 27 ? -1 : 1) * (o.facing < 0 ? -1 : 1);
@@ -1057,6 +1165,8 @@ function figure(p, o){
   line([11, 13, 15], .2, kid ? C.shirt : C.skin); line([12, 14, 16], .2, kid ? C.shirt : C.skin);
   for (const w of [15, 16]) if (has(w)) circ(X(p[w]), Y(p[w]), .14 * U, kid ? C.skin : '#fff');
   if (!kid && o.facing < 0 && has(23) && has(24)) circ((X(p[23]) + X(p[24])) / 2, (Y(p[23]) + Y(p[24])) / 2 - .05 * U, .2 * U, '#fff');   // tail
+  if (kid && has(11) && has(12)){ const nx = (X(p[11]) + X(p[12])) / 2, ny = (Y(p[11]) + Y(p[12])) / 2;
+    ell(nx, (hy + ny) / 2, .18 * U, .22 * U, 0, C.skin); }
   if (!kid){ // ears
     for (const s of [-1, 1]){ const a = tilt + s * .22, L = 1.0 * U * (o.earFlop || 1);
       const ex = hx + Math.sin(a) * R * .55 + s * R * .35, ey = hy - Math.cos(a) * R * .55;
@@ -1077,21 +1187,19 @@ function figure(p, o){
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(tilt);
   if (!kid){ for (const s of [-1, 1]){ const L = 1.0 * U; ctx.save(); ctx.rotate(s * .22); ctx.fillStyle = '#ffb3cc';
     ctx.beginPath(); ctx.ellipse(s * R * .35, -R * .55 - L * .45, .08 * U, L * .36, 0, 0, 7); ctx.fill(); ctx.restore(); } }
-  if (o.facing > 0){
+  if (kid){ drawKidFace(R, o); }
+  else if (o.facing > 0){
     const blink = (o.now % 3800) < 140;
     ctx.fillStyle = '#3d3d5c';
     for (const s of [-1, 1]){ ctx.beginPath(); if (blink) ctx.ellipse(s * R * .36, -R * .05, R * .13, R * .03, 0, 0, 7); else ctx.ellipse(s * R * .36, -R * .05, R * .12, R * .16, 0, 0, 7); ctx.fill();
       if (!blink){ ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * R * .36 + R * .04, -R * .11, R * .05, 0, 7); ctx.fill(); ctx.fillStyle = '#3d3d5c'; } }
     ctx.fillStyle = 'rgba(255,111,160,.45)'; for (const s of [-1, 1]){ ctx.beginPath(); ctx.ellipse(s * R * .62, R * .22, R * .14, R * .09, 0, 0, 7); ctx.fill(); }
-    if (!kid){ ctx.fillStyle = '#ff6fa0'; ctx.beginPath(); ctx.ellipse(0, R * .14, R * .1, R * .07, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#ff6fa0'; ctx.beginPath(); ctx.ellipse(0, R * .14, R * .1, R * .07, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = '#3d3d5c'; ctx.lineWidth = R * .07; ctx.lineCap = 'round';
     const open = o.talk ? (Math.sin(o.now / 70) * .5 + .5) : 0;
     if (open > .15){ ctx.fillStyle = '#c0395f'; ctx.beginPath(); ctx.ellipse(0, R * .4, R * .16, R * .1 + R * .14 * open, 0, 0, 7); ctx.fill(); }
     else { ctx.beginPath(); ctx.arc(0, R * .25, R * .2, .25 * Math.PI, .75 * Math.PI); ctx.stroke(); }
-    if (!kid){ ctx.fillStyle = '#fff'; ctx.strokeStyle = C.out; ctx.lineWidth = R * .04; ctx.beginPath(); ctx.rect(-R * .09, R * .33, R * .08, R * .1); ctx.rect(R * .01, R * .33, R * .08, R * .1); if (open <= .15){ ctx.fill(); ctx.stroke(); } }
-    if (kid){ ctx.fillStyle = C.hair; ctx.beginPath(); ctx.arc(0, -R * .2, R * 1.02, Math.PI * 1.05, Math.PI * 1.95); ctx.quadraticCurveTo(R * .2, -R * .55, -R * .9, -R * .45); ctx.fill(); }
-  } else {
-    if (kid){ ctx.fillStyle = C.hair; ctx.beginPath(); ctx.arc(0, 0, R * 1.0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = C.out; ctx.lineWidth = R * .04; ctx.beginPath(); ctx.rect(-R * .09, R * .33, R * .08, R * .1); ctx.rect(R * .01, R * .33, R * .08, R * .1); if (open <= .15){ ctx.fill(); ctx.stroke(); }
   }
   if (!kid){ // bow tie
     ctx.restore(); ctx.save(); ctx.translate(X(sh), Y(sh) + .05 * U); ctx.fillStyle = '#ff6fa0';
@@ -1108,6 +1216,10 @@ function label(text, x, y, U, col){ ctx.font = `900 ${Math.round(U * .55)}px "Ba
   ctx.strokeText(text, x, y); ctx.fillStyle = col; ctx.fillText(text, x, y); }
 // particles
 const parts = []; const fx = {sparkle:0};
+let EXPR = 'happy', exprUntil = 0;
+function setExpr(e, ms = 1600){ EXPR = e; exprUntil = performance.now() + ms; }
+function kidExpr(now){ if (EXPR === 'blink') return 'blink'; if (now < exprUntil) return EXPR; return fx.sparkle > 0 ? 'win' : 'happy'; }
+
 function confetti(n){ for (let i = 0; i < n; i++) parts.push({x:Math.random() * W, y:-20 - Math.random() * H * .3, vx:(Math.random() - .5) * 3, vy:2 + Math.random() * 3, life:2.6, c:['#ff6fa0', '#ffd23f', '#5aa9f0', '#4cc46a', '#b98cff'][i % 5], r:5 + Math.random() * 6, rot:Math.random() * 6, conf:true}); }
 let flying = [];
 function flyStar(){ flying.push({t:0, x0:W * .73, y0:H * .45, x1:60, y1:40}); }
@@ -1139,9 +1251,9 @@ function frame(now){
   const fresh = AV.pts && now - AV.lastT < 900;
   if (fresh){
     const p = {}; for (const j in AV.pts){ p[j] = [clamp(AV.pts[j][0], -3.2, 3.2), clamp(AV.pts[j][1], -3.4, 2.2), AV.pts[j][2]]; }
-    figure(p, {x:ax, y:hipY, U, skin:'kid', facing:AV.facing, now});
+    figure(p, {x:ax, y:hipY, U, skin:'kid', facing:AV.facing, now, expr:kidExpr(now)});
   } else {
-    ctx.globalAlpha = .28; figure(rigFromDemo(WU.demo('idle', 0)), {x:ax, y:hipY, U, skin:'kid', facing:1, now}); ctx.globalAlpha = 1;
+    ctx.globalAlpha = .28; figure(rigFromDemo(WU.demo('idle', 0)), {x:ax, y:hipY, U, skin:'kid', facing:1, now, expr:kidExpr(now)}); ctx.globalAlpha = 1;
     if (G.watchOnly){ ctx.font = `${Math.round(U * 1.2)}px system-ui`; ctx.textAlign = 'center'; ctx.fillText('💃', ax, hipY - U * .6); }
   }
   if (fx.sparkle > 0){ fx.sparkle -= dt; ctx.fillStyle = '#ffd23f'; for (let i = 0; i < 8; i++){ const a = now / 300 + i * .785, rr = U * (1.9 + .2 * Math.sin(now / 100 + i)); star5(ax + Math.cos(a) * rr, hipY - U * .8 + Math.sin(a) * rr * 1.1, U * .2, a); } }
@@ -1198,7 +1310,7 @@ $('pRestart').onclick = () => { show('parent', false); audio(); routine(); };
 applyLang(); applyVolumes(); setDots(-1);
 
 // ---------- test hooks (headless tests feed synthetic people) ----------
-window.__wu = {G, cur, SET, SONG, WU, checker, classifier, handlePose, begin, routine, bunnyDo, confetti, flyStar, AV, CAM, say, LINES,
+window.__wu = {G, cur, SET, SONG, WU, checker, classifier, handlePose, begin, routine, bunnyDo, confetti, flyStar, setExpr, get expr(){ return EXPR; }, AV, CAM, say, LINES,
   get talking(){ return talking; }, get voices(){ return Object.keys(VOICE).length; }, get music(){ return !!musicSrc; }, startCamera, openParent, syncParent};
 </script>
 </body></html>
