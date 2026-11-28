@@ -210,7 +210,9 @@ final class PhoneViewController: UIViewController {
         else if d.contains("ff6b6b") || d.contains("255,107,107") { camLabel.text = "🔴  I can't see Minu. Point the camera at him." }
         else { camLabel.text = "📷  Camera is on." }
     }
-    func pageChanged(_ page: String) { pageLabel.text = page == "warmup" ? "Now: Copy the Bunny warm-up" : page == "game" ? "Now: Bunny Dash" : "" }
+    func pageChanged(_ page: String) {
+        if !Hub.shared.isOnTV && page == "game" { showTip(seconds: 15) }
+        pageLabel.text = page == "warmup" ? "Now: Copy the Bunny warm-up" : page == "game" ? "Now: Bunny Dash" : "" }
 }
 
 /// Image view that reports touches as 0..1 positions on the picture (ignoring the black bars).
