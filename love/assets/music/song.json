@@ -1,0 +1,71 @@
+{
+ "bar": 2.6666666666666665,
+ "duration": 19.466666666666665,
+ "music": "Children's March Theme by Cleyton Kauffman (CC0)",
+ "lines": {
+  "en": [
+   {
+    "t": 2.747,
+    "d": 1.728,
+    "text": "Hop, hop, hop! Here comes Bunny!"
+   },
+   {
+    "t": 5.413,
+    "d": 1.701,
+    "text": "Bunny, Bunny, bouncy and funny!"
+   },
+   {
+    "t": 8.08,
+    "d": 1.548,
+    "text": "Jump up high and touch the sky!"
+   },
+   {
+    "t": 10.747,
+    "d": 1.654,
+    "text": "Hop to the left, hop to the right!"
+   },
+   {
+    "t": 13.413,
+    "d": 1.546,
+    "text": "Clap your hands, one, two, three!"
+   },
+   {
+    "t": 16.08,
+    "d": 1.288,
+    "text": "Come and move along with me!"
+   }
+  ],
+  "ar": [
+   {
+    "t": 2.747,
+    "d": 2.397,
+    "text": "هوب هوب هوب! إجا أرنوب!"
+   },
+   {
+    "t": 5.413,
+    "d": 2.306,
+    "text": "أرنوب أرنوب، بينط ويلعب!"
+   },
+   {
+    "t": 8.08,
+    "d": 2.273,
+    "text": "انط لفوق، والمس السما!"
+   },
+   {
+    "t": 10.747,
+    "d": 2.417,
+    "text": "روح عالشمال، وروح عاليمين!"
+   },
+   {
+    "t": 13.413,
+    "d": 2.417,
+    "text": "صفّق صفّق، واحد اتنين تلاتة!"
+   },
+   {
+    "t": 16.08,
+    "d": 1.556,
+    "text": "تعال تحرّك معي!"
+   }
+  ]
+ }
+}

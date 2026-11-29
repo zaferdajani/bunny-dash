@@ -1,0 +1,2220 @@
+{
+ "character": "me",
+ "about": "Cute 2D cutout rig. See README-for-Claude.md.",
+ "units": "1 unit = 1 px at 1x. PNG parts are exported at 2x, so multiply offsets by 2 when you draw the PNGs at their native size.",
+ "pngScale": 2,
+ "conventions": {
+  "axes": "x right, y DOWN (screen). Origin of the rig (root) = middle of the hips.",
+  "angles": "degrees, clockwise-positive on screen, LOCAL to the parent. 0 = the art as drawn (limbs hang straight down).",
+  "L_R": "L = the part on the SCREEN-LEFT, R = SCREEN-RIGHT (mirror view, like the warm-up game).",
+  "pivot": "pixel inside the PNG (top-left = 0,0) that sits on the joint. pivot_svg = same point in SVG user units.",
+  "offset": "where this part's pivot sits in the parent's local space (units), measured from the parent's pivot. Multiply it by the parent's OWN pose scale (scale is NOT inherited by children, only root scale is).",
+  "groundY": 63,
+  "ankleY": 46
+ },
+ "parts": [
+  {
+   "name": "torso",
+   "parent": "root",
+   "offset": [
+    0,
+    0
+   ],
+   "z": 6,
+   "default": "front",
+   "variants": {
+    "front": {
+     "png": "png/torso_front.png",
+     "svg": "svg/torso_front.svg",
+     "size": [
+      154,
+      165
+     ],
+     "pivot": [
+      77,
+      129
+     ],
+     "pivot_svg": [
+      38.5,
+      64.5
+     ]
+    },
+    "side": {
+     "png": "png/torso_side.png",
+     "svg": "svg/torso_side.svg",
+     "size": [
+      154,
+      165
+     ],
+     "pivot": [
+      77,
+      129
+     ],
+     "pivot_svg": [
+      38.5,
+      64.5
+     ]
+    },
+    "back": {
+     "png": "png/torso_back.png",
+     "svg": "svg/torso_back.svg",
+     "size": [
+      154,
+      165
+     ],
+     "pivot": [
+      77,
+      129
+     ],
+     "pivot_svg": [
+      38.5,
+      64.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "head",
+   "parent": "torso",
+   "offset": [
+    0,
+    -54
+   ],
+   "z": 13,
+   "default": "front",
+   "variants": {
+    "front": {
+     "png": "png/head_front.png",
+     "svg": "svg/head_front.svg",
+     "size": [
+      218,
+      188
+     ],
+     "pivot": [
+      109,
+      181
+     ],
+     "pivot_svg": [
+      54.5,
+      90.5
+     ]
+    },
+    "side": {
+     "png": "png/head_side.png",
+     "svg": "svg/head_side.svg",
+     "size": [
+      191,
+      188
+     ],
+     "pivot": [
+      92,
+      181
+     ],
+     "pivot_svg": [
+      46.0,
+      90.5
+     ]
+    },
+    "back": {
+     "png": "png/head_back.png",
+     "svg": "svg/head_back.svg",
+     "size": [
+      218,
+      188
+     ],
+     "pivot": [
+      109,
+      181
+     ],
+     "pivot_svg": [
+      54.5,
+      90.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "eyes",
+   "parent": "head",
+   "offset": [
+    0,
+    -38
+   ],
+   "z": 14,
+   "default": "open",
+   "variants": {
+    "open": {
+     "png": "png/eyes_open.png",
+     "svg": "svg/eyes_open.svg",
+     "size": [
+      114,
+      56
+     ],
+     "pivot": [
+      57,
+      28
+     ],
+     "pivot_svg": [
+      28.5,
+      14.0
+     ]
+    },
+    "blink": {
+     "png": "png/eyes_blink.png",
+     "svg": "svg/eyes_blink.svg",
+     "size": [
+      122,
+      26
+     ],
+     "pivot": [
+      61,
+      10
+     ],
+     "pivot_svg": [
+      30.5,
+      5.0
+     ]
+    },
+    "happy": {
+     "png": "png/eyes_happy.png",
+     "svg": "svg/eyes_happy.svg",
+     "size": [
+      122,
+      31
+     ],
+     "pivot": [
+      61,
+      14
+     ],
+     "pivot_svg": [
+      30.5,
+      7.0
+     ]
+    }
+   }
+  },
+  {
+   "name": "mouth",
+   "parent": "head",
+   "offset": [
+    0,
+    -13.5
+   ],
+   "z": 15,
+   "default": "smile",
+   "variants": {
+    "closed": {
+     "png": "png/mouth_closed.png",
+     "svg": "svg/mouth_closed.svg",
+     "size": [
+      44,
+      23
+     ],
+     "pivot": [
+      22,
+      11
+     ],
+     "pivot_svg": [
+      11.0,
+      5.5
+     ]
+    },
+    "open": {
+     "png": "png/mouth_open.png",
+     "svg": "svg/mouth_open.svg",
+     "size": [
+      44,
+      41
+     ],
+     "pivot": [
+      22,
+      14
+     ],
+     "pivot_svg": [
+      11.0,
+      7.0
+     ]
+    },
+    "smile": {
+     "png": "png/mouth_smile.png",
+     "svg": "svg/mouth_smile.svg",
+     "size": [
+      60,
+      44
+     ],
+     "pivot": [
+      30,
+      13
+     ],
+     "pivot_svg": [
+      15.0,
+      6.5
+     ]
+    },
+    "O": {
+     "png": "png/mouth_O.png",
+     "svg": "svg/mouth_O.svg",
+     "size": [
+      32,
+      38
+     ],
+     "pivot": [
+      16,
+      13
+     ],
+     "pivot_svg": [
+      8.0,
+      6.5
+     ]
+    }
+   }
+  },
+  {
+   "name": "tuft",
+   "parent": "head",
+   "offset": [
+    3,
+    -83
+   ],
+   "z": 16,
+   "png": "png/tuft.png",
+   "svg": "svg/tuft.svg",
+   "size": [
+    64,
+    70
+   ],
+   "pivot": [
+    29,
+    53
+   ],
+   "pivot_svg": [
+    14.5,
+    26.5
+   ],
+   "secondary": true
+  },
+  {
+   "name": "upperArmL",
+   "parent": "torso",
+   "offset": [
+    -27,
+    -45
+   ],
+   "z": 7,
+   "png": "png/upperArm.png",
+   "svg": "svg/upperArm.svg",
+   "size": [
+    68,
+    101
+   ],
+   "pivot": [
+    34,
+    31
+   ],
+   "pivot_svg": [
+    17.0,
+    15.5
+   ]
+  },
+  {
+   "name": "lowerArmL",
+   "parent": "upperArmL",
+   "offset": [
+    0,
+    27
+   ],
+   "z": 8,
+   "png": "png/lowerArm.png",
+   "svg": "svg/lowerArm.svg",
+   "size": [
+    54,
+    97
+   ],
+   "pivot": [
+    27,
+    22
+   ],
+   "pivot_svg": [
+    13.5,
+    11.0
+   ]
+  },
+  {
+   "name": "handL",
+   "parent": "lowerArmL",
+   "offset": [
+    0,
+    24
+   ],
+   "z": 9,
+   "default": "rest",
+   "variants": {
+    "rest": {
+     "png": "png/handL_rest.png",
+     "svg": "svg/handL_rest.svg",
+     "size": [
+      62,
+      62
+     ],
+     "pivot": [
+      31,
+      11
+     ],
+     "pivot_svg": [
+      15.5,
+      5.5
+     ]
+    },
+    "open": {
+     "png": "png/handL_open.png",
+     "svg": "svg/handL_open.svg",
+     "size": [
+      72,
+      74
+     ],
+     "pivot": [
+      30,
+      10
+     ],
+     "pivot_svg": [
+      15.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "name": "upperLegL",
+   "parent": "root",
+   "offset": [
+    -15,
+    4
+   ],
+   "z": 0,
+   "png": "png/upperLeg.png",
+   "svg": "svg/upperLeg.svg",
+   "size": [
+    62,
+    106
+   ],
+   "pivot": [
+    31,
+    31
+   ],
+   "pivot_svg": [
+    15.5,
+    15.5
+   ]
+  },
+  {
+   "name": "lowerLegL",
+   "parent": "upperLegL",
+   "offset": [
+    0,
+    22
+   ],
+   "z": 1,
+   "png": "png/lowerLeg.png",
+   "svg": "svg/lowerLeg.svg",
+   "size": [
+    62,
+    85
+   ],
+   "pivot": [
+    31,
+    26
+   ],
+   "pivot_svg": [
+    15.5,
+    13.0
+   ]
+  },
+  {
+   "name": "footL",
+   "parent": "lowerLegL",
+   "offset": [
+    0,
+    20
+   ],
+   "z": 2,
+   "png": "png/footL.png",
+   "svg": "svg/footL.svg",
+   "size": [
+    86,
+    55
+   ],
+   "pivot": [
+    52,
+    12
+   ],
+   "pivot_svg": [
+    26.0,
+    6.0
+   ]
+  },
+  {
+   "name": "upperArmR",
+   "parent": "torso",
+   "offset": [
+    27,
+    -45
+   ],
+   "z": 10,
+   "png": "png/upperArm.png",
+   "svg": "svg/upperArm.svg",
+   "size": [
+    68,
+    101
+   ],
+   "pivot": [
+    34,
+    31
+   ],
+   "pivot_svg": [
+    17.0,
+    15.5
+   ],
+   "note": "same art as the L part"
+  },
+  {
+   "name": "lowerArmR",
+   "parent": "upperArmR",
+   "offset": [
+    0,
+    27
+   ],
+   "z": 11,
+   "png": "png/lowerArm.png",
+   "svg": "svg/lowerArm.svg",
+   "size": [
+    54,
+    97
+   ],
+   "pivot": [
+    27,
+    22
+   ],
+   "pivot_svg": [
+    13.5,
+    11.0
+   ],
+   "note": "same art as the L part"
+  },
+  {
+   "name": "handR",
+   "parent": "lowerArmR",
+   "offset": [
+    0,
+    24
+   ],
+   "z": 12,
+   "default": "rest",
+   "variants": {
+    "rest": {
+     "png": "png/handR_rest.png",
+     "svg": "svg/handR_rest.svg",
+     "size": [
+      62,
+      62
+     ],
+     "pivot": [
+      31,
+      11
+     ],
+     "pivot_svg": [
+      15.5,
+      5.5
+     ]
+    },
+    "open": {
+     "png": "png/handR_open.png",
+     "svg": "svg/handR_open.svg",
+     "size": [
+      73,
+      74
+     ],
+     "pivot": [
+      42,
+      10
+     ],
+     "pivot_svg": [
+      21.0,
+      5.0
+     ]
+    }
+   }
+  },
+  {
+   "name": "upperLegR",
+   "parent": "root",
+   "offset": [
+    15,
+    4
+   ],
+   "z": 3,
+   "png": "png/upperLeg.png",
+   "svg": "svg/upperLeg.svg",
+   "size": [
+    62,
+    106
+   ],
+   "pivot": [
+    31,
+    31
+   ],
+   "pivot_svg": [
+    15.5,
+    15.5
+   ],
+   "note": "same art as the L part"
+  },
+  {
+   "name": "lowerLegR",
+   "parent": "upperLegR",
+   "offset": [
+    0,
+    22
+   ],
+   "z": 4,
+   "png": "png/lowerLeg.png",
+   "svg": "svg/lowerLeg.svg",
+   "size": [
+    62,
+    85
+   ],
+   "pivot": [
+    31,
+    26
+   ],
+   "pivot_svg": [
+    15.5,
+    13.0
+   ],
+   "note": "same art as the L part"
+  },
+  {
+   "name": "footR",
+   "parent": "lowerLegR",
+   "offset": [
+    0,
+    20
+   ],
+   "z": 5,
+   "png": "png/footR.png",
+   "svg": "svg/footR.svg",
+   "size": [
+    86,
+    55
+   ],
+   "pivot": [
+    34,
+    12
+   ],
+   "pivot_svg": [
+    17.0,
+    6.0
+   ]
+  }
+ ],
+ "drawOrders": {
+  "default": [
+   "upperLegL",
+   "lowerLegL",
+   "footL",
+   "upperLegR",
+   "lowerLegR",
+   "footR",
+   "torso",
+   "upperArmL",
+   "lowerArmL",
+   "handL",
+   "upperArmR",
+   "lowerArmR",
+   "handR",
+   "head",
+   "eyes",
+   "mouth",
+   "tuft"
+  ],
+  "armsFront": [
+   "upperLegL",
+   "lowerLegL",
+   "footL",
+   "upperLegR",
+   "lowerLegR",
+   "footR",
+   "torso",
+   "head",
+   "eyes",
+   "mouth",
+   "tuft",
+   "upperArmL",
+   "lowerArmL",
+   "handL",
+   "upperArmR",
+   "lowerArmR",
+   "handR"
+  ],
+  "back": [
+   "upperLegL",
+   "lowerLegL",
+   "footL",
+   "upperLegR",
+   "lowerLegR",
+   "footR",
+   "upperArmL",
+   "lowerArmL",
+   "handL",
+   "upperArmR",
+   "lowerArmR",
+   "handR",
+   "torso",
+   "head",
+   "tuft"
+  ],
+  "side": [
+   "upperArmL",
+   "lowerArmL",
+   "handL",
+   "upperLegL",
+   "lowerLegL",
+   "footL",
+   "upperLegR",
+   "lowerLegR",
+   "footR",
+   "torso",
+   "head",
+   "tuft",
+   "upperArmR",
+   "lowerArmR",
+   "handR"
+  ]
+ },
+ "drawOrderNote": "Use the pose's drawOrder. 'armsFront' draws the arms ABOVE the head (raised arms, hands on head/shoulders/knees/toes).",
+ "poses": {
+  "idle": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 9,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -9,
+    "lowerArmR": 5,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "smile"
+   },
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "idle_down": {
+   "root": {
+    "x": 0,
+    "y": 3,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 2,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 9,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 20.7,
+    "lowerLegL": -43.6,
+    "footL": 22.9,
+    "upperArmR": -9,
+    "lowerArmR": 5,
+    "handR": 0.0,
+    "upperLegR": -20.7,
+    "lowerLegR": 43.6,
+    "footR": -22.9
+   },
+   "scale": {
+    "torso": [
+     1.04,
+     0.95
+    ]
+   },
+   "offsets": {},
+   "variants": {},
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "wave_a": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": -4,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 9,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -142,
+    "lowerArmR": -32,
+    "handR": -6,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "handR": "open",
+    "mouth": "open"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "wave_b": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": -4,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 9,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -138,
+    "lowerArmR": 22,
+    "handR": 8,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "handR": "open",
+    "mouth": "smile"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "jump_crouch": {
+   "root": {
+    "x": 0,
+    "y": 11,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 38,
+    "lowerArmL": 10,
+    "handL": 0.0,
+    "upperLegL": 45.3,
+    "lowerLegL": -84.4,
+    "footL": 39.1,
+    "upperArmR": -38,
+    "lowerArmR": -10,
+    "handR": 0.0,
+    "upperLegR": -45.3,
+    "lowerLegR": 84.4,
+    "footR": -39.1
+   },
+   "scale": {
+    "torso": [
+     1.08,
+     0.9
+    ]
+   },
+   "offsets": {},
+   "variants": {},
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "jump": {
+   "root": {
+    "x": 0,
+    "y": -48,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 150,
+    "lowerArmL": 12,
+    "handL": 0.0,
+    "upperLegL": 57.1,
+    "lowerLegL": -88.6,
+    "footL": 31.6,
+    "upperArmR": -150,
+    "lowerArmR": -12,
+    "handR": 0.0,
+    "upperLegR": -57.1,
+    "lowerLegR": 88.6,
+    "footR": -31.6
+   },
+   "scale": {
+    "torso": [
+     0.95,
+     1.06
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "eyes": "happy",
+    "mouth": "smile",
+    "handL": "open",
+    "handR": "open"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "jump_left": {
+   "root": {
+    "x": -60,
+    "y": -48,
+    "rot": -10,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 150,
+    "lowerArmL": 12,
+    "handL": 0.0,
+    "upperLegL": 57.1,
+    "lowerLegL": -88.6,
+    "footL": 31.6,
+    "upperArmR": -150,
+    "lowerArmR": -12,
+    "handR": 0.0,
+    "upperLegR": -57.1,
+    "lowerLegR": 88.6,
+    "footR": -31.6
+   },
+   "scale": {
+    "torso": [
+     0.95,
+     1.06
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "eyes": "happy",
+    "mouth": "smile",
+    "handL": "open",
+    "handR": "open"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "jump_right": {
+   "root": {
+    "x": 60,
+    "y": -48,
+    "rot": 10,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 150,
+    "lowerArmL": 12,
+    "handL": 0.0,
+    "upperLegL": 57.1,
+    "lowerLegL": -88.6,
+    "footL": 31.6,
+    "upperArmR": -150,
+    "lowerArmR": -12,
+    "handR": 0.0,
+    "upperLegR": -57.1,
+    "lowerLegR": 88.6,
+    "footR": -31.6
+   },
+   "scale": {
+    "torso": [
+     0.95,
+     1.06
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "eyes": "happy",
+    "mouth": "smile",
+    "handL": "open",
+    "handR": "open"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "land": {
+   "root": {
+    "x": 0,
+    "y": 8,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 30,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 37.3,
+    "lowerLegL": -71.7,
+    "footL": 34.5,
+    "upperArmR": -30,
+    "lowerArmR": 5,
+    "handR": 0.0,
+    "upperLegR": -37.3,
+    "lowerLegR": 71.7,
+    "footR": -34.5
+   },
+   "scale": {
+    "torso": [
+     1.1,
+     0.9
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "eyes": "happy"
+   },
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "hands_up": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 162,
+    "lowerArmL": 6,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -162,
+    "lowerArmR": -6,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "handL": "open",
+    "handR": "open",
+    "mouth": "open"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "hands_down": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 4,
+    "lowerArmL": -2,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -4,
+    "lowerArmR": 2,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "closed"
+   },
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "hands_on_head": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 157.9,
+    "lowerArmL": 24.0,
+    "handL": -150,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -157.9,
+    "lowerArmR": -24.0,
+    "handR": 150,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "O"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "shoulders": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": -242.3,
+    "lowerArmL": 156.6,
+    "handL": 160,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": 242.3,
+    "lowerArmR": -156.6,
+    "handR": -160,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "smile"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "knees": {
+   "root": {
+    "x": 0,
+    "y": 13,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 34.6,
+    "lowerArmL": -60.9,
+    "handL": 0,
+    "upperLegL": 50.9,
+    "lowerLegL": -91.8,
+    "footL": 40.8,
+    "upperArmR": -34.6,
+    "lowerArmR": 60.9,
+    "handR": 0,
+    "upperLegR": -50.9,
+    "lowerLegR": 91.8,
+    "footR": -40.8
+   },
+   "scale": {
+    "torso": [
+     1.06,
+     0.93
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "mouth": "smile"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "toes": {
+   "root": {
+    "x": 0,
+    "y": 30,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 18.9,
+    "lowerArmL": -32.4,
+    "handL": 0,
+    "upperLegL": 99.0,
+    "lowerLegL": -138.5,
+    "footL": 39.5,
+    "upperArmR": -18.9,
+    "lowerArmR": 32.4,
+    "handR": 0,
+    "upperLegR": -99.0,
+    "lowerLegR": 138.5,
+    "footR": -39.5
+   },
+   "scale": {
+    "torso": [
+     1.08,
+     0.88
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "eyes": "happy",
+    "mouth": "smile"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "turn_1_front": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 9,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -9,
+    "lowerArmR": 5,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "smile"
+   },
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "turn_2_side": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 0.74,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 6,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -4,
+    "lowerArmR": -10,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {
+    "head": [
+     1.351,
+     1
+    ]
+   },
+   "offsets": {
+    "upperArmR": [
+     2,
+     -45
+    ],
+    "upperArmL": [
+     -4,
+     -45
+    ],
+    "upperLegL": [
+     -6,
+     4
+    ],
+    "upperLegR": [
+     6,
+     4
+    ]
+   },
+   "variants": {
+    "head": "side",
+    "torso": "side"
+   },
+   "hide": [
+    "eyes",
+    "mouth"
+   ],
+   "drawOrder": "side"
+  },
+  "turn_3_back": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 9,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -9,
+    "lowerArmR": 5,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "head": "back",
+    "torso": "back",
+    "earL": "back",
+    "earR": "back"
+   },
+   "hide": [
+    "eyes",
+    "mouth"
+   ],
+   "drawOrder": "back"
+  },
+  "turn_4_side": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": -0.74,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 6,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -4,
+    "lowerArmR": -10,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {
+    "head": [
+     1.351,
+     1
+    ]
+   },
+   "offsets": {
+    "upperArmR": [
+     2,
+     -45
+    ],
+    "upperArmL": [
+     -4,
+     -45
+    ],
+    "upperLegL": [
+     -6,
+     4
+    ],
+    "upperLegR": [
+     6,
+     4
+    ]
+   },
+   "variants": {
+    "head": "side",
+    "torso": "side"
+   },
+   "hide": [
+    "eyes",
+    "mouth"
+   ],
+   "drawOrder": "side"
+  },
+  "clap_open": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 112.2,
+    "lowerArmL": -146.2,
+    "handL": -70,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -112.2,
+    "lowerArmR": 146.2,
+    "handR": 70,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "eyes": "happy",
+    "mouth": "smile"
+   },
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "clap": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 35.1,
+    "lowerArmL": -138.9,
+    "handL": -95,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -35.1,
+    "lowerArmR": 138.9,
+    "handR": 95,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "eyes": "happy",
+    "mouth": "open"
+   },
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "high_five": {
+   "root": {
+    "x": 0,
+    "y": 0,
+    "rot": 5,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": -6,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 9,
+    "lowerArmL": -5,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -128,
+    "lowerArmR": -22,
+    "handR": -4,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {
+    "handR": [
+     1.2,
+     1.2
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "handR": "open",
+    "mouth": "smile"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "disco_a": {
+   "root": {
+    "x": 0,
+    "y": 4,
+    "rot": 6,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": -8,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 71.1,
+    "lowerArmL": -98.3,
+    "handL": 60,
+    "upperLegL": 18.1,
+    "lowerLegL": -27.7,
+    "footL": 21.6,
+    "upperArmR": -148,
+    "lowerArmR": -6,
+    "handR": 0,
+    "upperLegR": -28.1,
+    "lowerLegR": 49.7,
+    "footR": -21.6
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "smile",
+    "eyes": "happy"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "disco_b": {
+   "root": {
+    "x": 0,
+    "y": 4,
+    "rot": -6,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 8,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 148,
+    "lowerArmL": 6,
+    "handL": 0,
+    "upperLegL": 28.1,
+    "lowerLegL": -49.7,
+    "footL": 21.6,
+    "upperArmR": -71.1,
+    "lowerArmR": 98.3,
+    "handR": -60,
+    "upperLegR": -18.1,
+    "lowerLegR": 27.7,
+    "footR": -21.6
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "smile",
+    "eyes": "happy"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "dance_1": {
+   "root": {
+    "x": -8,
+    "y": 5,
+    "rot": -8,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": -8,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 120,
+    "lowerArmL": 40,
+    "handL": 0.0,
+    "upperLegL": 38.1,
+    "lowerLegL": -48.3,
+    "footL": 10.3,
+    "upperArmR": -40,
+    "lowerArmR": 60,
+    "handR": 0.0,
+    "upperLegR": -16.3,
+    "lowerLegR": 53.7,
+    "footR": -37.4
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "smile",
+    "eyes": "happy"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "dance_2": {
+   "root": {
+    "x": 0,
+    "y": 9,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 70,
+    "lowerArmL": 60,
+    "handL": 0.0,
+    "upperLegL": 42.5,
+    "lowerLegL": -75.5,
+    "footL": 32.9,
+    "upperArmR": -70,
+    "lowerArmR": -60,
+    "handR": 0.0,
+    "upperLegR": -42.5,
+    "lowerLegR": 75.5,
+    "footR": -32.9
+   },
+   "scale": {
+    "torso": [
+     1.05,
+     0.94
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "mouth": "open"
+   },
+   "hide": [],
+   "drawOrder": "default"
+  },
+  "dance_3": {
+   "root": {
+    "x": 8,
+    "y": 5,
+    "rot": 8,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 8,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 40,
+    "lowerArmL": -60,
+    "handL": 0.0,
+    "upperLegL": 16.3,
+    "lowerLegL": -53.7,
+    "footL": 37.4,
+    "upperArmR": -120,
+    "lowerArmR": -40,
+    "handR": 0.0,
+    "upperLegR": -38.1,
+    "lowerLegR": 48.3,
+    "footR": -10.3
+   },
+   "scale": {},
+   "offsets": {},
+   "variants": {
+    "mouth": "smile",
+    "eyes": "happy"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "dance_4": {
+   "root": {
+    "x": 0,
+    "y": -6,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0.0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 130,
+    "lowerArmL": -30,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -130,
+    "lowerArmR": 30,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {
+    "torso": [
+     0.97,
+     1.04
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "mouth": "smile",
+    "handL": "open",
+    "handR": "open"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  },
+  "cheer": {
+   "root": {
+    "x": 0,
+    "y": -12,
+    "rot": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   "angles": {
+    "torso": 0.0,
+    "head": 0,
+    "eyes": 0.0,
+    "mouth": 0.0,
+    "tuft": 0,
+    "upperArmL": 140,
+    "lowerArmL": 18,
+    "handL": 0.0,
+    "upperLegL": 0.0,
+    "lowerLegL": 0.0,
+    "footL": 0.0,
+    "upperArmR": -140,
+    "lowerArmR": -18,
+    "handR": 0.0,
+    "upperLegR": 0.0,
+    "lowerLegR": 0.0,
+    "footR": 0.0
+   },
+   "scale": {
+    "torso": [
+     0.96,
+     1.05
+    ]
+   },
+   "offsets": {},
+   "variants": {
+    "eyes": "happy",
+    "mouth": "smile",
+    "handL": "open",
+    "handR": "open"
+   },
+   "hide": [],
+   "drawOrder": "armsFront"
+  }
+ },
+ "animations": {
+  "idle_bounce": {
+   "loop": true,
+   "keys": [
+    [
+     "idle",
+     0.0,
+     "inOutSine"
+    ],
+    [
+     "idle_down",
+     0.45,
+     "inOutSine"
+    ],
+    [
+     "idle",
+     0.45,
+     "inOutSine"
+    ]
+   ]
+  },
+  "wave": {
+   "loop": true,
+   "keys": [
+    [
+     "wave_a",
+     0.0,
+     "inOutSine"
+    ],
+    [
+     "wave_b",
+     0.28,
+     "inOutSine"
+    ],
+    [
+     "wave_a",
+     0.28,
+     "inOutSine"
+    ]
+   ]
+  },
+  "jump": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "jump_crouch",
+     0.18,
+     "outQuad"
+    ],
+    [
+     "jump",
+     0.26,
+     "outQuad"
+    ],
+    [
+     "land",
+     0.26,
+     "inQuad"
+    ],
+    [
+     "idle",
+     0.24,
+     "outBack"
+    ]
+   ]
+  },
+  "jump_left": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "jump_crouch",
+     0.18,
+     "outQuad"
+    ],
+    [
+     "jump_left",
+     0.28,
+     "outQuad"
+    ],
+    [
+     "land",
+     0.28,
+     "inQuad"
+    ],
+    [
+     "idle",
+     0.24,
+     "outBack"
+    ]
+   ],
+   "note": "land/idle keep the root x of jump_left: add root.x"
+  },
+  "jump_right": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "jump_crouch",
+     0.18,
+     "outQuad"
+    ],
+    [
+     "jump_right",
+     0.28,
+     "outQuad"
+    ],
+    [
+     "land",
+     0.28,
+     "inQuad"
+    ],
+    [
+     "idle",
+     0.24,
+     "outBack"
+    ]
+   ],
+   "note": "land/idle keep the root x of jump_right"
+  },
+  "hands_up": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "hands_up",
+     0.45,
+     "outBack"
+    ]
+   ]
+  },
+  "hands_down": {
+   "loop": false,
+   "keys": [
+    [
+     "hands_up",
+     0,
+     "linear"
+    ],
+    [
+     "hands_down",
+     0.45,
+     "outBack"
+    ]
+   ]
+  },
+  "hands_on_head": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "hands_on_head",
+     0.5,
+     "outBack"
+    ]
+   ]
+  },
+  "shoulders": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "shoulders",
+     0.45,
+     "outBack"
+    ]
+   ]
+  },
+  "knees": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "knees",
+     0.5,
+     "inOutSine"
+    ]
+   ]
+  },
+  "toes": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "toes",
+     0.6,
+     "inOutSine"
+    ]
+   ]
+  },
+  "turn_around": {
+   "loop": false,
+   "flip": true,
+   "keys": [
+    [
+     "turn_1_front",
+     0,
+     "linear"
+    ],
+    [
+     "turn_2_side",
+     0.3,
+     "inOutSine"
+    ],
+    [
+     "turn_3_back",
+     0.3,
+     "inOutSine"
+    ],
+    [
+     "turn_4_side",
+     0.3,
+     "inOutSine"
+    ],
+    [
+     "turn_1_front",
+     0.3,
+     "inOutSine"
+    ]
+   ],
+   "note": "flip=True: when the head/torso variant changes, squeeze root.sx to ~0.08 over the first half, swap the art, then open it again"
+  },
+  "clap": {
+   "loop": true,
+   "keys": [
+    [
+     "clap_open",
+     0,
+     "linear"
+    ],
+    [
+     "clap",
+     0.16,
+     "inQuad"
+    ],
+    [
+     "clap_open",
+     0.18,
+     "outQuad"
+    ]
+   ]
+  },
+  "high_five": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "high_five",
+     0.4,
+     "outBack"
+    ]
+   ]
+  },
+  "disco": {
+   "loop": true,
+   "keys": [
+    [
+     "disco_a",
+     0,
+     "linear"
+    ],
+    [
+     "disco_b",
+     0.5,
+     "inOutCubic"
+    ],
+    [
+     "disco_a",
+     0.5,
+     "inOutCubic"
+    ]
+   ]
+  },
+  "dance": {
+   "loop": true,
+   "keys": [
+    [
+     "dance_1",
+     0,
+     "linear"
+    ],
+    [
+     "dance_2",
+     0.3,
+     "inOutSine"
+    ],
+    [
+     "dance_3",
+     0.3,
+     "inOutSine"
+    ],
+    [
+     "dance_4",
+     0.3,
+     "inOutSine"
+    ],
+    [
+     "dance_1",
+     0.3,
+     "inOutSine"
+    ]
+   ]
+  },
+  "cheer": {
+   "loop": false,
+   "keys": [
+    [
+     "idle",
+     0,
+     "linear"
+    ],
+    [
+     "jump_crouch",
+     0.15,
+     "outQuad"
+    ],
+    [
+     "cheer",
+     0.3,
+     "outBack"
+    ]
+   ]
+  }
+ },
+ "easings": [
+  "linear",
+  "inOutSine",
+  "inOutCubic",
+  "outQuad",
+  "inQuad",
+  "outBack"
+ ]
+}
