@@ -64,8 +64,11 @@ local function playLikeAChild(sec, react)
       elseif G.cue == "DUCK" then wait(react or 0.5); T.child.pose = SQUAT; wait(1.6); T.child.pose = Rig.P.STAND
       elseif G.cue == "LEFT" or G.cue == "RIGHT" then
         wait(react or 0.5)
+        local before = G.lane
         local want = G.lane + ((G.cue == "LEFT") and -1 or 1)
-        T.child.ox = -want * 1.6                          -- lane -1 = child's own left = picture right
+        T.laneChecks = T.laneChecks or {}
+        T.laneChecks[#T.laneChecks + 1] = {cue = G.cue, from = before}
+        T.child.ox = want * 1.6                           -- rig x is mirror space: +ox = the child's own RIGHT (lane +1)
       end
     end
     t = t + coroutine.yield()
@@ -169,8 +172,106 @@ function T.modes()
   end
 end
 
+-- ---------- showreel: a recorded tour of the game, a simulated child playing every mode ----------
+function T.caption(txt) T.cap, T.capT = txt, 3.5 end
+function T.showreel()
+  local function follow(sec, S, getPart)        -- child copies what Bunny shows, a quarter second late
+    local t, last = 0, nil
+    while t < sec do
+      local p = getPart()
+      if p ~= last then last = p; local d = 0; while d < 0.25 do d = d + coroutine.yield(); t = t + d end; if p then T.child.pose = p end end
+      t = t + coroutine.yield()
+    end
+  end
+  if T.only == "me" then
+    App.switch("warmup", {camera = true}); wait(2.5); T.child.pose = Rig.P.UP; wait(2)
+    local W = App.states.warmup; local mp = W.mePose
+    say("child UP wrist15 %.2f,%.2f | ME pose wrist15 %s | lm %s feat %s", Rig.P.UP[15][1], Rig.P.UP[15][2],
+      mp and string.format("%.2f,%.2f", mp.pose[15][1], mp.pose[15][2]) or "nil", tostring(App.body.lm ~= nil), tostring(App.body.feat ~= nil))
+    shot("60-me-up"); wait(0.5); T.finish(true); return end
+  if T.only == "warmup" then App.switch("warmup", {camera = true}); wait(0.5); press("start"); wait(1); App.states.warmup.songT = 19.0; if App.states.warmup.song then App.states.warmup.song:stop() end; wait(3)
+    local W = App.states.warmup; local tW = 0
+    while tW < 60 do local step = Rig.ROUTINE[W.step or 1]
+      if W.checkOn and step and step.id == "jump" then hop(0.12); wait(0.5) end
+      if W.checkOn and step and step.id == "left" then T.child.ox = 1.6 elseif W.checkOn and step and step.id == "right" then T.child.ox = -1.6 else T.child.ox = 0 end
+      local dt = coroutine.yield(); tW = tW + dt; T.dbgT = (T.dbgT or 0) + dt
+      if T.dbgT > 1.5 then T.dbgT = 0; local mp = W.mePose
+        say("step %s %s checkOn %s base %s feat %s meOx %s childOx %s", tostring(W.step), step and step.id or "-", tostring(W.checkOn), tostring(App.body.cls.base ~= nil), tostring(App.body.feat ~= nil), mp and string.format("%.2f", mp.ox) or "nil", tostring(T.child.ox)) end
+    end
+    T.finish(true); return end
+  App.switch("menu"); T.caption("Start screen"); wait(4)
+  -- warm-up: Bunny's song, then the first moves with ME copying
+  App.switch("warmup", {camera = true}); wait(0.5); press("start"); T.caption("Copy the Bunny: Bunny's song"); wait(9)
+  if App.states.warmup.song then App.states.warmup.song:stop() end; App.states.warmup.songT = 19.0; wait(4)
+  T.caption("Copy the Bunny: ME copies the child")
+  local W = App.states.warmup
+  local tW = 0
+  while tW < 45 do
+    local step = Rig.ROUTINE[W.step or 1]
+    if step and step.kind == "hold" and W.label then
+      -- copy along while Bunny demonstrates, a moment behind
+      T.child.pose = Rig.HOLD[step.id] or Rig.P.STAND
+    end
+    if W.checkOn and step then
+      if step.kind == "hold" then T.child.pose = Rig.HOLD[step.id] or Rig.P.STAND
+      elseif step.id == "turn" then wait(0.6); T.child.sx = -1; wait(1.3); T.child.sx = 1; wait(1.0)
+      elseif step.id == "jump" then hop(0.12); wait(0.6)
+      elseif step.id == "left" then T.child.ox = -1.6; wait(1.6); T.child.ox = 0
+      elseif step.id == "right" then T.child.ox = 1.6; wait(1.6); T.child.ox = 0 end
+    elseif not (step and step.kind == "hold" and W.label) then T.child.pose = Rig.P.STAND end
+    tW = tW + coroutine.yield()
+  end
+  T.child.pose, T.child.ox = Rig.P.STAND, 0
+  -- head, shoulders, knees and toes
+  App.switch("sing", {players = 1}); T.caption("Head, Shoulders, Knees & Toes: hands travel head -> shoulders -> knees -> toes")
+  local S = App.states.sing
+  follow(26, S, function() return S.phase == "sing" and S.part and Rig.PART_POSE[S.part] or Rig.P.STAND end)
+  -- dance battle, two players
+  T.child.cx = 0.72; T.child2 = {cx = 0.28, pose = Rig.P.STAND, ox = 0, oy = 0, visible = true}
+  App.switch("dance", {players = 2}); T.caption("Dance battle: two players, the closer copy wins the crown")
+  local D = App.states.dance
+  local t, last = 0, -1
+  while t < 22 do
+    if D.phase == "dance" and D.move ~= last then
+      last = D.move; local tg = D.target
+      wait(0.4); T.child.pose = tg; T.child2.pose = (D.move % 2 == 0) and tg or Rig.P.STAND
+    end
+    t = t + coroutine.yield()
+  end
+  -- family high five
+  T.child.cx, T.child2.cx = 0.75, 0.25; T.child.pose, T.child2.pose = Rig.P.STAND, Rig.P.STAND
+  App.switch("family", {game = "highfive"}); T.caption("Family: High five!"); wait(2)
+  for i = 1, 3 do
+    T.child.pose, T.child2.pose = Rig.P.TPOSE, Rig.P.TPOSE
+    for k = 0, 10 do T.child.cx, T.child2.cx = 0.75 - k * 0.0093, 0.25 + k * 0.0093; wait(0.06) end
+    wait(0.6)
+    for k = 10, 0, -1 do T.child.cx, T.child2.cx = 0.75 - k * 0.0093, 0.25 + k * 0.0093; wait(0.05) end
+    T.child.pose, T.child2.pose = Rig.P.STAND, Rig.P.STAND; wait(0.5)
+  end
+  T.child2 = nil; T.child.cx = 0.5
+  -- the running game with body control
+  App.switch("calib"); T.caption("Running game: stand still, then 3 little jumps")
+  waitFor(function() return App.states.calib.phase == "hops" end, 12)
+  for i = 1, 3 do wait(0.7); hop(0.12) end
+  waitFor(function() return App.stateName == "run" end, 8)
+  T.caption("Running game: the child jumps, ducks and steps; the bunny does the same")
+  local t2, lastCue = 0, nil
+  while t2 < 30 do
+    local G = App.G
+    if G.cue ~= lastCue then
+      lastCue = G.cue
+      if G.cue == "JUMP" then wait(0.4); hop(0.12)
+      elseif G.cue == "DUCK" then wait(0.4); T.child.pose = Rig.P.KNEES; T.child.oy = 0.5; wait(1.5); T.child.pose = Rig.P.STAND; T.child.oy = 0
+      elseif G.cue == "LEFT" or G.cue == "RIGHT" then wait(0.4); local want = G.lane + ((G.cue == "LEFT") and -1 or 1); T.child.ox = want * 1.6 end
+    end
+    t2 = t2 + coroutine.yield()
+  end
+  T.finish(true)
+end
+
 function T.script()
   wait(0.5)
+  if T.mode == "showreel" then T.showreel(); return end
   if T.mode ~= "shots" and T.mode ~= "body" and T.mode ~= "live" then T.finish(T.modes() and true or false); return end
   if T.mode == "shots" and T.only == "warmup" then
     App.switch("warmup", {camera = true}); wait(0.3); press("start"); wait(6); shot("50-warmup-song"); wait(15)
@@ -248,7 +349,13 @@ function T.script()
   local G = App.G
   say("after 65 s total: cleared %d bumps %d jumps %d ducks %d left %d right %d", G.cleared, G.bumps, G.moves.jump, G.moves.duck, G.moves.left, G.moves.right)
   say("bumps by type: jump %d duck %d block %d", G.bumpTypes.jump or 0, G.bumpTypes.duck or 0, G.bumpTypes.block or 0)
-  T.finish(G.cleared >= 8 and G.bumps <= 1)
+  -- every LEFT cue must have produced a left move and every RIGHT cue a right move
+  local okDir = (G.moves.left > 0 or G.moves.right > 0)
+  local nL, nR = 0, 0
+  for _, c in ipairs(T.laneChecks or {}) do if c.cue == "LEFT" then nL = nL + 1 else nR = nR + 1 end end
+  say("lane cues: %d LEFT, %d RIGHT; moves: %d left, %d right", nL, nR, G.moves.left, G.moves.right)
+  okDir = okDir and G.moves.left >= nL and G.moves.right >= nR
+  T.finish(G.cleared >= 8 and G.bumps <= 1 and okDir)
 end
 
 function T.finish(pass)
@@ -274,7 +381,7 @@ function T.update(dt)
     T.ms = T.ms + 33.3; T.seq = T.seq + 1
     local msg
     if T.child.visible then
-      local lm = Rig.toLandmarks({pose = T.child.pose, ox = T.child.ox, oy = T.child.oy}, {cx = T.child.cx or 0.5, cy = 0.55, scale = T.child.scale or 0.2, ar = 16 / 9})
+      local lm = Rig.toLandmarks({pose = T.child.pose, ox = T.child.ox, oy = T.child.oy, sx = T.child.sx}, {cx = T.child.cx or 0.5, cy = 0.55, scale = T.child.scale or 0.2, ar = 16 / 9})
       msg = {t = "p", seq = T.seq, ts = math.floor(T.ms), cap = socket.gettime() * 1000, w = 1280, h = 720, l = lmToList(lm), model = "synthetic"}
       local c2 = T.child2
       if c2 and c2.visible then
@@ -288,6 +395,12 @@ function T.update(dt)
 end
 
 function T.draw()
+  if T.cap and T.capT and T.capT > 0 then
+    local U = require("ui"); local W, H = love.graphics.getDimensions()
+    T.capT = T.capT - love.timer.getDelta()
+    love.graphics.setColor(0, 0, 0, 0.55); love.graphics.rectangle("fill", 0, H - 64, W, 64)
+    U.text(T.cap, W / 2, H - 32, 28, {1, 1, 1})
+  end
   if #T.queue > 0 then
     local name = table.remove(T.queue, 1)
     love.graphics.captureScreenshot("shot-" .. name .. ".png")
