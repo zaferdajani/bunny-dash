@@ -147,17 +147,33 @@ function T.modes()
     end
     local n = 0; for _ in pairs(log) do n = n + 1 end
     return n == 5 and E.phase == "end"
+  elseif m == "warmup" then
+    -- the word on screen must always belong to the move Bunny is showing at that moment
+    App.switch("warmup", {camera = false}); wait(0.3); press("start")
+    local W, bad, seen, t = App.states.warmup, 0, {}, 0
+    while W.phase ~= "end" and t < 240 do
+      local dt = coroutine.yield(); t = t + (dt or 0)
+      if W.label then
+        local want = W.label.song and "head" or W.label.id
+        seen[want] = true
+        if W.demo ~= want then bad = bad + 1; if bad < 4 then say("label %s shown while Bunny shows %s", want, tostring(W.demo)) end end
+      end
+    end
+    local n = 0; for _ in pairs(seen) do n = n + 1 end
+    say("warm-up: %d moves labelled, %d frames where the word did not match Bunny's move", n, bad)
+    return W.phase == "end" and bad == 0 and n >= 5
   elseif m == "family" then
     T.child.cx = 0.75; T.child2 = {cx = 0.25, pose = Rig.P.STAND, ox = 0, oy = 0, visible = true}
     App.switch("family"); wait(0.4); shot("35-family-pick")
     App.switch("family", {game = "highfive"}); settle(2)
     -- walk towards each other with arms out, touch, step back: 4 times
     for i = 1, 4 do
-      T.child.pose, T.child2.pose = Rig.P.TPOSE, Rig.P.TPOSE
-      for k = 0, 10 do T.child.cx, T.child2.cx = 0.75 - k * 0.0093, 0.25 + k * 0.0093; wait(0.06) end
+      -- each child raises ONE hand toward the other and they walk together until the palms meet overhead
+      T.child.pose, T.child2.pose = Rig.P.HIFIVE_A, Rig.P.HIFIVE_B
+      for k = 0, 10 do T.child.cx, T.child2.cx = 0.75 - k * 0.015, 0.25 + k * 0.015; wait(0.06) end
       if i == 2 then shot("36-highfive") end
       wait(0.3)
-      for k = 10, 0, -1 do T.child.cx, T.child2.cx = 0.75 - k * 0.0093, 0.25 + k * 0.0093; wait(0.04) end
+      for k = 10, 0, -1 do T.child.cx, T.child2.cx = 0.75 - k * 0.015, 0.25 + k * 0.015; wait(0.04) end
       T.child.pose, T.child2.pose = Rig.P.STAND, Rig.P.STAND; wait(0.6)
     end
     local hf = App.states.family.stars
@@ -183,22 +199,6 @@ function T.showreel()
       t = t + coroutine.yield()
     end
   end
-  if T.only == "me" then
-    App.switch("warmup", {camera = true}); wait(2.5); T.child.pose = Rig.P.UP; wait(2)
-    local W = App.states.warmup; local mp = W.mePose
-    say("child UP wrist15 %.2f,%.2f | ME pose wrist15 %s | lm %s feat %s", Rig.P.UP[15][1], Rig.P.UP[15][2],
-      mp and string.format("%.2f,%.2f", mp.pose[15][1], mp.pose[15][2]) or "nil", tostring(App.body.lm ~= nil), tostring(App.body.feat ~= nil))
-    shot("60-me-up"); wait(0.5); T.finish(true); return end
-  if T.only == "warmup" then App.switch("warmup", {camera = true}); wait(0.5); press("start"); wait(1); App.states.warmup.songT = 19.0; if App.states.warmup.song then App.states.warmup.song:stop() end; wait(3)
-    local W = App.states.warmup; local tW = 0
-    while tW < 60 do local step = Rig.ROUTINE[W.step or 1]
-      if W.checkOn and step and step.id == "jump" then hop(0.12); wait(0.5) end
-      if W.checkOn and step and step.id == "left" then T.child.ox = 1.6 elseif W.checkOn and step and step.id == "right" then T.child.ox = -1.6 else T.child.ox = 0 end
-      local dt = coroutine.yield(); tW = tW + dt; T.dbgT = (T.dbgT or 0) + dt
-      if T.dbgT > 1.5 then T.dbgT = 0; local mp = W.mePose
-        say("step %s %s checkOn %s base %s feat %s meOx %s childOx %s", tostring(W.step), step and step.id or "-", tostring(W.checkOn), tostring(App.body.cls.base ~= nil), tostring(App.body.feat ~= nil), mp and string.format("%.2f", mp.ox) or "nil", tostring(T.child.ox)) end
-    end
-    T.finish(true); return end
   App.switch("menu"); T.caption("Start screen"); wait(4)
   -- warm-up: Bunny's song, then the first moves with ME copying
   App.switch("warmup", {camera = true}); wait(0.5); press("start"); T.caption("Copy the Bunny: Bunny's song"); wait(9)
@@ -242,10 +242,10 @@ function T.showreel()
   T.child.cx, T.child2.cx = 0.75, 0.25; T.child.pose, T.child2.pose = Rig.P.STAND, Rig.P.STAND
   App.switch("family", {game = "highfive"}); T.caption("Family: High five!"); wait(2)
   for i = 1, 3 do
-    T.child.pose, T.child2.pose = Rig.P.TPOSE, Rig.P.TPOSE
-    for k = 0, 10 do T.child.cx, T.child2.cx = 0.75 - k * 0.0093, 0.25 + k * 0.0093; wait(0.06) end
+    T.child.pose, T.child2.pose = Rig.P.HIFIVE_A, Rig.P.HIFIVE_B      -- one hand raised each, palms meet overhead
+    for k = 0, 10 do T.child.cx, T.child2.cx = 0.75 - k * 0.015, 0.25 + k * 0.015; wait(0.06) end
     wait(0.6)
-    for k = 10, 0, -1 do T.child.cx, T.child2.cx = 0.75 - k * 0.0093, 0.25 + k * 0.0093; wait(0.05) end
+    for k = 10, 0, -1 do T.child.cx, T.child2.cx = 0.75 - k * 0.015, 0.25 + k * 0.015; wait(0.05) end
     T.child.pose, T.child2.pose = Rig.P.STAND, Rig.P.STAND; wait(0.5)
   end
   T.child2 = nil; T.child.cx = 0.5

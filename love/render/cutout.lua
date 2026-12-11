@@ -21,6 +21,7 @@ function K.rig(kind)
       end
     end
     for _, p in ipairs(r.parts) do if p.variants then for _, v in pairs(p.variants) do img(v) end else img(p) end end
+    require("proportions").teach(r)          -- clear teaching poses: hands go where a real child's hands go
     K.rigs[kind] = r
   end
   return K.rigs[kind]
@@ -124,7 +125,10 @@ function K:draw(x, y, u, opts)
   local ang = {}
   for k, v in pairs(pose.angles) do ang[k] = v end
   for part, sp in pairs(self.springs) do if r.byName[part] then ang[part] = (ang[part] or 0) + sp.x end end
-  local view = {root = pose.root, angles = ang, scale = pose.scale, offsets = pose.offsets}
+  -- real-body corrections (arm length, joint limits, shoulder lift) on a copy, every frame
+  local fixed = self.raw and {root = pose.root, angles = ang, scale = pose.scale, offsets = pose.offsets} or require("proportions").apply(r, {root = pose.root, angles = ang, scale = pose.scale, offsets = pose.offsets,
+    variants = pose.variants, hide = pose.hide, drawOrder = pose.drawOrder})
+  local view = {root = fixed.root, angles = fixed.angles, scale = fixed.scale, offsets = fixed.offsets}
   local N, W = Cut.fk(r, view, x, y, u)
   local variants = {}
   for k, v in pairs(pose.variants or {}) do variants[k] = v end

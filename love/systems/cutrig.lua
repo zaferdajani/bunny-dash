@@ -49,7 +49,9 @@ function C.blend(a, b, e)
   for k in pairs(b.scale or {}) do keys[k] = true end
   for k in pairs(keys) do local s1, s2 = sc(a, k), sc(b, k); o.scale[k] = {lerp(s1[1], s2[1], e), lerp(s1[2], s2[2], e)} end
   local src = (e < 0.5) and a or b
-  o.variants, o.hide, o.drawOrder, o.offsets = src.variants or {}, src.hide or {}, src.drawOrder or "default", src.offsets or {}
+  -- copies, never shared: a pose edited later must not change the pose it was made from
+  local function copyT(t) local c = {}; for k, v in pairs(t or {}) do c[k] = (type(v) == "table") and {v[1], v[2]} or v end; return c end
+  o.variants, o.hide, o.drawOrder, o.offsets = copyT(src.variants), copyT(src.hide), src.drawOrder or "default", copyT(src.offsets)
   return o
 end
 

@@ -85,15 +85,19 @@ function love.load(arg)
   Sfx.load()
   if love.filesystem.getInfo("assets/characters/bunny/rig.json") then
     local Cut = require("cutrig")
-    require("rig").usePack(Cut, Cut.load(love.filesystem.read("assets/characters/bunny/rig.json")))
+    local brig = Cut.load(love.filesystem.read("assets/characters/bunny/rig.json"))
+    require("proportions").teach(brig)
+    require("rig").usePack(Cut, brig)
   end
   App.applySettings()
-  for _, n in ipairs({"menu", "calib", "run", "warmup", "camtest", "parent", "sing", "dance", "exercise", "family"}) do App.states[n] = require(n) end
+  for _, n in ipairs({"menu", "calib", "run", "warmup", "camtest", "parent", "sing", "dance", "exercise", "family", "posesheet", "replay"}) do App.states[n] = require(n) end
   if App.args.test then
     App.test = require("autotest"); App.test.start(App.args)
   end
   local start = App.args.state or "menu"
-  App.switch(start)
+  if App.args.posesheet then App.switch("posesheet", {kind = App.args.kind})
+  elseif App.args.replay then App.switch("replay", {file = App.args.replay, out = App.args.out, kind = App.args.kind, move = App.args.move, anim = App.args.anim, label = App.args.label and App.args.label:gsub("_", " ")})
+  else App.switch(start) end
   App.stateSendT = 0
 end
 

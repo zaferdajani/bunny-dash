@@ -82,10 +82,22 @@ local A = Rig.toLandmarks({pose = Rig.P.TPOSE}, {cx = 0.8, scale = 0.2, ar = 16 
 local B = Rig.toLandmarks({pose = Rig.P.TPOSE}, {cx = 0.2, scale = 0.2, ar = 16 / 9})
 local p1, p2 = Fam.assign({B, A}); assert(p1 == A and p2 == B, "player 1 = screen-left = larger raw x")
 local far = Fam.handsTouch(A, B, 16 / 9, 0.2)
+-- arms out at shoulder height (T-pose) touching is NOT a high five
 local A2 = Rig.toLandmarks({pose = Rig.P.TPOSE}, {cx = 0.5 + 0.1575, scale = 0.2, ar = 16 / 9})
 local B2 = Rig.toLandmarks({pose = Rig.P.TPOSE}, {cx = 0.5 - 0.1575, scale = 0.2, ar = 16 / 9})
-local near = Fam.handsTouch(A2, B2, 16 / 9, 0.2)
-print(string.format("hands apart %.2f S, touching %.2f S", far, near))
+assert(Fam.handsTouch(A2, B2, 16 / 9, 0.2) > 1.2, "hands held out at shoulder height are not a high five")
+-- one hand raised each, walking together: the raised palms meet
+local near, nearCx = math.huge, nil
+for _, pa in ipairs({Rig.P.HIFIVE_A, Rig.P.HIFIVE_B}) do for _, pb in ipairs({Rig.P.HIFIVE_A, Rig.P.HIFIVE_B}) do
+  for k = 0, 40 do
+    local dx = 0.3 - k * 0.005                       -- bodies stay at least 0.2 of the frame apart
+    local d = Fam.handsTouch(Rig.toLandmarks({pose = pa}, {cx = 0.5 + dx, scale = 0.2, ar = 16 / 9}),
+                             Rig.toLandmarks({pose = pb}, {cx = 0.5 - dx, scale = 0.2, ar = 16 / 9}), 16 / 9, 0.2)
+    if d < near then near, nearCx = d, dx end
+  end
+end end
+assert(near < 0.45, "raised hands meeting must count")
+print(string.format("high five: raised palms meet at %.2f S (players %.3f apart each side)", near, nearCx))
 local hf = Fam.highFive(); assert(not hf:update(far)); assert(hf:update(near)); assert(not hf:update(near), "one touch counted once")
 assert(not hf:update(0.8)); hf:update(far); assert(hf:update(near) and hf.count == 2)
 local tg = Fam.together(450); assert(not tg:jump(1, 1000)); assert(tg:jump(2, 1300)); assert(not tg:jump(1, 1350), "same pair once"); assert(not tg:jump(2, 3000))

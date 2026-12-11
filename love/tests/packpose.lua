@@ -2,4 +2,4 @@
 package.path = "systems/?.lua;lib/?.lua;" .. package.path
 local Cut = require("cutrig")
 local f = assert(io.open("assets/characters/bunny/rig.json")); local t = f:read("*a"); f:close()
-require("rig").usePack(Cut, Cut.load(t))
+local rig = Cut.load(t); require("proportions").teach(rig); require("rig").usePack(Cut, rig)

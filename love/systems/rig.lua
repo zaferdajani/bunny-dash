@@ -35,13 +35,16 @@ end)()
 local AIR = arms(STAND, {-.7, -1.2}, {-.9, -1.6})
 local FACE = arms(STAND, {-.55, -1.25}, {-.12, -1.42})
 local TPOSE = arms(STAND, {-.9, -1.0}, {-1.4, -1.0})
+-- high five: ONE arm raised up and out toward the partner, palm forward; the other arm relaxed
+local HIFIVE_A = with(STAND, {[14] = {.72, -1.42}, [16] = {.86, -1.88}})
+local HIFIVE_B = with(STAND, {[13] = {-.72, -1.42}, [15] = {-.86, -1.88}})
 local DISCO = arms(STAND, {-.7, -1.45}, {-1.0, -1.95}, {.6, -.55}, {.85, -.1})
 local DISCO2 = arms(STAND, {-.6, -.55}, {-.85, -.1}, {.7, -1.45}, {1.0, -1.95})
 local JACK = with(arms(STAND, {-.75, -1.6}, {-.6, -2.2}), {[25] = {-.4, .7}, [26] = {.4, .7}, [27] = {-.62, 1.38}, [28] = {.62, 1.38}})
 local HIPS = arms(STAND, {-.8, -.55}, {-.3, -.05})
 local SWAY_L = with(UP, {[15] = {-1.05, -1.95}, [16] = {.35, -2.2}, [13] = {-.78, -1.5}, [14] = {.45, -1.62}})
 local SWAY_R = with(UP, {[15] = {-.35, -2.2}, [16] = {1.05, -1.95}, [13] = {-.45, -1.62}, [14] = {.78, -1.5}})
-R.P = {FACE = FACE, TPOSE = TPOSE, DISCO = DISCO, DISCO2 = DISCO2, JACK = JACK, HIPS = HIPS, SWAY_L = SWAY_L, SWAY_R = SWAY_R, STAND = STAND, UP = UP, HALFUP = HALFUP, HEAD = HEAD, SHOULD = SHOULD, KNEES = KNEES, TOES = TOES, CROUCH = CROUCH, AIR = AIR,
+R.P = {FACE = FACE, TPOSE = TPOSE, HIFIVE_A = HIFIVE_A, HIFIVE_B = HIFIVE_B, DISCO = DISCO, DISCO2 = DISCO2, JACK = JACK, HIPS = HIPS, SWAY_L = SWAY_L, SWAY_R = SWAY_R, STAND = STAND, UP = UP, HALFUP = HALFUP, HEAD = HEAD, SHOULD = SHOULD, KNEES = KNEES, TOES = TOES, CROUCH = CROUCH, AIR = AIR,
   CLAP_A = CLAP_A, CLAP_B = CLAP_B, WAVE_A = WAVE_A, WAVE_B = WAVE_B}
 
 local function ease(t) if t < 0 then return 0 elseif t > 1 then return 1 end; return t * t * (3 - 2 * t) end
@@ -127,8 +130,10 @@ R.HOLD = {up = UP, down = STAND, head = HEAD, shoulders = SHOULD, knees = KNEES,
 
 -- The character pack's authored poses replace the hand-made ones (same skeleton maths, so a child copying
 -- Bunny on screen is scored against exactly the pose Bunny shows). Missing ones keep the hand-made pose.
-R.PACK = {STAND = "idle", UP = "hands_up", HEAD = "hands_on_head", SHOULD = "shoulders", KNEES = "knees", TOES = "toes",
-  CLAP_A = "clap", CLAP_B = "clap_open", WAVE_A = "wave_a", WAVE_B = "wave_b", TPOSE = "dance_4", DISCO = "disco_a",
+-- Touch poses (head, shoulders, knees, toes) are NOT taken from the pack: Bunny's head is twice a real child's, so
+-- the arm angles that reach it are not the angles a real child uses. They stay on human-proportioned poses.
+R.PACK = {STAND = "idle", UP = "hands_up",
+  CLAP_A = "clap", CLAP_B = "clap_open", WAVE_A = "wave_a", WAVE_B = "wave_b", DISCO = "disco_a",
   DISCO2 = "disco_b", SWAY_L = "dance_1", SWAY_R = "dance_3", HIPS = "dance_2", AIR = "jump", CROUCH = "jump_crouch", CHEER = "cheer"}
 R.OY = {}       -- how far each authored pose lowers (+) or raises (-) the hips, in body units
 function R.usePack(Cut, rig)
@@ -138,9 +143,8 @@ function R.usePack(Cut, rig)
   end
   R.P.CHEER = R.P.CHEER or R.P.UP
   -- hold poses of the warm-up and the sing-along follow along
-  R.HOLD.up, R.HOLD.down, R.HOLD.head, R.HOLD.shoulders, R.HOLD.knees, R.HOLD.toes = R.P.UP, R.P.STAND, R.P.HEAD, R.P.SHOULD, R.P.KNEES, R.P.TOES
+  R.HOLD.up, R.HOLD.down = R.P.UP, R.P.STAND
   R.HOLD.stand, R.HOLD.crouch, R.HOLD.air = R.P.STAND, R.P.CROUCH, R.P.AIR
-  R.PART_POSE.head, R.PART_POSE.shoulders, R.PART_POSE.knees, R.PART_POSE.toes = R.P.HEAD, R.P.SHOULD, R.P.KNEES, R.P.TOES
   R.packed = true
 end
 

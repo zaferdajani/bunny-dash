@@ -100,6 +100,10 @@ function S:draw()
   local r = self:stageRect()
   for i = 1, 2 do St.puppetInPlace(self.pl, i, App.puppetKind(i), r, {smile = self.flashT > 0 and "big" or nil, glow = self.flashT}) end
   St.title(I.t(self.game == "highfive" and "highfiveT" or "togetherT"), s)
+  if self.game == "highfive" and not self.done then
+    -- Bunny shows the move: one hand raised high, palm open, toward the partner
+    Fig.character("bunny", "high_five", W * 0.08, H * 0.5, H * 0.07, {id = "famDemo", anim = true, loop = true})
+  end
   U.rrect(W / 2 - 110 * s, 90 * s, 220 * s, 70 * s, 35 * s, U.C.panel, true)
   U.star(W / 2 - 50 * s, 125 * s, 28 * s); U.text(tostring(self.stars), W / 2 + 30 * s, 125 * s, 44 * s, U.C.ink)
   if self.flashT > 0 then U.outlined(I.t(self.game == "highfive" and "highfiveYay" or "togetherYay"), W / 2, H * 0.32, 90 * s * (1 + self.flashT * 0.3), U.C.pink, U.C.white) end

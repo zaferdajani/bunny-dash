@@ -49,6 +49,7 @@ function S:waitSay() while self.t < (self.sayingUntil or 0) do coroutine.yield()
 function S:visible() return App.body.feat ~= nil and App.net:secondsSinceFrame() < 0.6 end
 
 function S:praise()
+  self.label = nil                                   -- the word leaves when the move is done, never shown over the praise
   self.yayN = self.yayN % #YAY + 1
   Sfx.play("chime"); if App.set.sound then self.clap:stop(); self.clap:play() end
   local W = love.graphics.getWidth(); Fx.confetti(W)
@@ -93,11 +94,12 @@ function S:script()
       self.skipWait, self.hint = false, nil
     end
     if m.song then self.demo, self.demoT = "song", 0; self:say("song"); self:waitSay() end
-    self.label = m
     local demoName = m.song and "head" or m.id
     local ok = false
     for attempt = 1, 3 do
+      -- the word and Bunny's demonstration of that same move start on the same frame
       self.demo, self.demoT, self.demoSpeed = demoName, 0, (attempt == 2) and 0.8 or 1
+      self.label = m
       if attempt == 1 then self:say(m.say); self:waitSay(); if i <= 2 then self:say("like"); self:waitSay() end
       elseif attempt == 2 then self:say("again"); self:waitSay(); self:say(m.say)
       else self:say("together"); self:waitSay(); self:say(m.say) end
@@ -112,7 +114,7 @@ function S:script()
       if attempt < 3 then Sfx.play("boop") end
     end
     self.demoSpeed = 1
-    if ok then self:praise() else self:say("try"); self:waitSay() end
+    if ok then self:praise() else self.label = nil; self:say("try"); self:waitSay() end
     self.done[i] = true
   end
   -- 4. the end: dance, confetti, "You are ready! Let's play!"
