@@ -432,8 +432,11 @@ must copy the person's arms and legs, and Bunny's teaching pose must look like w
 Reference tooling: `love/states/replay.lua` (`love . --replay=dump.jsonl --out=prefix --move=hands_up`) with
 dumps made by `companion/pose_server.py --video clip.mp4 --dump dump.jsonl`. Measured in the reference build:
 character arm angles equal the real arm angles (0° mean difference, elbows under 1° mean); a real adult's
-"hands up" peaks at ~154° with slightly bent elbows, and Bunny teaches 170° straight. Use stock clips whose
-licence allows it (e.g. Mixkit) and do not commit them to the repo.
+"hands up" peaks at ~154° with slightly bent elbows, and Bunny teaches 170° straight. Use stock clips only for
+internal checking and never commit them to the repo. Check each clip's licence: Mixkit has two (the Free
+licence allows commercial use; the Restricted licence is personal or educational use only, so never ship
+those clips or train on them). Free stock has no full-body front-on clips for high five, head-shoulders-
+knees-and-toes, waving or clapping; film the family's own front-on reference clips for those.
 
 ### 13.5 Live
 With a real camera: 10 small hops → ≥ 9 counted; 60 s standing, waving, marching → 0 false jumps; ≥ 28 fps;
