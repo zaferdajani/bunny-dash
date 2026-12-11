@@ -95,7 +95,7 @@ function love.load(arg)
     App.test = require("autotest"); App.test.start(App.args)
   end
   local start = App.args.state or "menu"
-  if App.args.posesheet then App.switch("posesheet", {kind = App.args.kind})
+  if App.args.posesheet then App.switch("posesheet", {kind = App.args.kind, cast = App.args.cast, out = App.args.out})
   elseif App.args.replay then App.switch("replay", {file = App.args.replay, out = App.args.out, kind = App.args.kind, move = App.args.move, anim = App.args.anim, label = App.args.label and App.args.label:gsub("_", " ")})
   else App.switch(start) end
   App.stateSendT = 0

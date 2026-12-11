@@ -14,7 +14,11 @@ F.KINDS = {
 -- Picture heads (Kenney Animal Pack, CC0). The body colours are read from each head picture.
 F.HEADS = {bunny = "rabbit", rabbit = "rabbit", bear = "bear", panda = "panda", monkey = "monkey", dog = "dog",
   pig = "pig", frog = "frog", penguin = "penguin", elephant = "elephant", chick = "chick"}
-F.ORDER = {"me", "bear", "bunny", "panda", "monkey", "dog", "pig", "frog", "penguin", "chick", "elephant"}
+-- The generated cast (art/characters/*): cut-out rigs on ME's skeleton, built by tools/cut_characters.py
+F.CAST = {"girl_pigtails", "girl_puff", "boy_fringe", "boy_curly", "teen_girl", "teen_boy", "mom_hijab", "mom", "dad", "kitten", "puppy", "panda", "fox", "elephant", "lion", "penguin", "duckling", "piglet", "unicorn"}
+F.ORDER = {"me", "bear", "bunny"}
+for _, k in ipairs(F.CAST) do F.ORDER[#F.ORDER + 1] = k end
+F.ORDER[#F.ORDER + 1] = "monkey"; F.ORDER[#F.ORDER + 1] = "frog"
 local headCache = {}
 local function head(kind)
   local name = F.HEADS[kind]
@@ -79,6 +83,7 @@ function F.cutout(kind, pose, cx, cy, u, opt)
   return ch
 end
 F.CUTOUT = {bunny = true, bear = true, me = true}
+for _, k in ipairs(F.CAST) do F.CUTOUT[k] = true end
 
 function F.character(kind, pose, cx, cy, u, opt)
   opt = opt or {}

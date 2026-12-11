@@ -7,6 +7,7 @@ K.__index = K
 local lg = love.graphics
 
 K.KINDS = {bunny = true, bear = true, me = true}
+for _, k in ipairs(require("figures").CAST or {}) do K.KINDS[k] = true end
 
 function K.rig(kind)
   if not K.rigs[kind] then

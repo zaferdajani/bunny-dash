@@ -274,10 +274,21 @@ Standing still must stay under the 0.72 line for every dance move (a test).
 
 ### 8.1 The art pack
 `love/assets/characters/{bunny,bear,me}/`: one PNG per body part plus `rig.json`. Style: thick outlines in a
-darker shade of the fill (never black), pastel fills, big eyes. Family-owned art. Other animals (panda,
-monkey, dog, pig, frog, penguin, chick, elephant) currently use Kenney CC0 animal heads; a new cast (kids,
-teens, adults, cute animals) is being designed. See `docs/art/CAST-PROMPTS.md` and
-`docs/art/GROK-ART-PROMPT.md`, and use the approved cast when it exists.
+darker shade of the fill (never black), pastel fills, big eyes. Family-owned art.
+
+**The cast (19 more, approved 2026-12-11):** girl_pigtails, girl_puff, boy_fringe, boy_curly, teen_girl,
+teen_boy, mom_hijab, mom, dad, kitten, puppy, panda, fox, elephant, lion, penguin, duckling, piglet, unicorn.
+Their source sheets are in `art/` (see `art/README.md`). They were cut into rigs by
+`love/tools/cut_characters/` (read its README before changing one).
+- **Each rig copies ME's skeleton, poses and animations exactly.** Only the art, eye/mouth offsets, shoulder
+  x, head offset and an optional tail differ, so every mode works with any character.
+- **Arms and legs are drawn capsules in the character's colours.** The generated limb pieces were unusable.
+- **Ears or earmuffs are baked into the head views**, so there are no ear parts. There is no tuft.
+- **The list lives in `render/figures.lua` `F.CAST`.** The grown-ups' "character" button cycles `F.ORDER`
+  (me, bear, bunny, the cast, then monkey and frog, which still use the Kenney CC0 picture heads).
+- **Fix a character in `map.json` and rebuild; never hand-edit its PNGs or rig.** Then look at
+  `love . --posesheet --cast --kind=<name>,me` before trusting it. `tests/test_cutrig.lua` and
+  `tests/test_proportions.lua` run over the whole cast.
 
 ### 8.2 rig.json (cut-out skeleton)
 - `conventions`: y down; **angles in degrees, clockwise positive, local to the parent; 0 = hanging straight

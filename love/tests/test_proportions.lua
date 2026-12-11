@@ -4,7 +4,7 @@ package.path = "systems/?.lua;lib/?.lua;" .. package.path
 local C = require("cutrig")
 local Prop = require("proportions")
 local function read(p) local f = assert(io.open(p)); local s = f:read("*a"); f:close(); return s end
-for _, who in ipairs({"bunny", "bear", "me"}) do
+for _, who in ipairs({"bunny", "bear", "me", "girl_pigtails", "girl_puff", "boy_fringe", "boy_curly", "teen_girl", "teen_boy", "mom_hijab", "mom", "dad", "kitten", "puppy", "panda", "fox", "elephant", "lion", "penguin", "duckling", "piglet", "unicorn"}) do
   local rig = C.load(read("assets/characters/" .. who .. "/rig.json"))
   Prop.teach(rig)
   local orig = rig.byName.upperArmL.offset[2]

@@ -81,7 +81,7 @@ function S:onButton(id)
   elseif id == "exercise" then App.switch("exercise", {players = 1})
   elseif id == "family" then App.switch("family")
   elseif id == "calm" then App.switch("dance", {players = 1, calm = true})
-  elseif id == "char" then     -- cycle Minu's character: bear -> cat -> panda -> bunny
+  elseif id == "char" then     -- cycle Minu's character through the whole cast (render/figures.lua F.ORDER)
     local Fig = require("figures"); local cur = App.puppetKind(1); local nx = Fig.ORDER[1]
     for k, v in ipairs(Fig.ORDER) do if v == cur then nx = Fig.ORDER[k % #Fig.ORDER + 1] end end
     App.set.puppet1 = nx; if App.set.puppet2 == nx then App.set.puppet2 = cur end; App.save()

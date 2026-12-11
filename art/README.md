@@ -42,6 +42,6 @@ piglet, unicorn.
 - The girl_pigtails model sheet shows the side view twice.
 - There are no animation frames (the old "Phase 3"). The game animates the cut-out parts on a
   rig driven by the player's real movement, so generated frames would fight the real motion.
-- The runtime still uses the existing ME / Bunny / Bear rigs. Swapping in these characters
-  means cutting their parts into `love/assets/characters/<name>/png/` with the same part names
-  ME uses.
+- These sheets are now in the game. `love/tools/cut_characters/` cut them into rigs in
+  `love/assets/characters/<name>/` (see its README). They are chosen with the grown-ups'
+  "character" button, which cycles through the cast.
