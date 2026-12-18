@@ -77,7 +77,7 @@ export class Exercise {
           if (c.m) {                                                        // a measured move: full ones earn gold, small ones a tip
             this.measured[k]++; record('exercise', 'full_' + id, got.big);
             const a = this.cast.anchor[k];
-            if (got.big) { this.bigs[k]++; A.sfx('star', 0.5); if (a) app.stage.sparkle(a.top[0], a.top[1] + 30, 12, '#ffd133'); }
+            if (got.big) { this.bigs[k]++; A.sfx('star', 0.5); if (a) app.stage.sparkle(a.top[0], a.top[1] - 34, 12, '#ffd133'); }
             else if (c.small >= 2 && !this.tipped && !A.speaking()) { this.tipped = true; A.say(c.m.tip); }
           }
           if (c.count >= this.reps) { this.fin[k] = true; praise(app, this.cast, k, { stars: 2, voice: false }); if (this.crown < 0 && P.n > 1 && settings.crowns) { this.crown = k; this.crowns[k]++; } }
@@ -99,15 +99,16 @@ export class Exercise {
     if (this.ei >= 0 && this.phase !== 'end') {
       bigWord(app, t('ex_' + this.list[this.ei]), { color: COL.orange, y: 206, size: 80 });
       for (let k = 0; k < P.n; k++) { const a = this.cast.anchor[k]; if (!a) continue; const c = this.cnt[k].count;
-        st.panel(a.x - 62, GROUND + 22, 124, 60, { r: 24, border: PCOL[k] }); st.text(Math.min(c, this.reps), a.x - 14, GROUND + 54, { size: 44, color: this.fin[k] ? COL.green : COL.ink, stroke: false, ar: false }); st.text('/' + this.reps, a.x + 34, GROUND + 58, { size: 20, stroke: false, alpha: 0.6, ar: false }); }
+        st.panel(a.x - 62, GROUND + 22, 124, 60, { r: 24, border: PCOL[k] }); st.text(Math.min(c, this.reps), a.x - 14, GROUND + 47, { size: 38, color: this.fin[k] ? COL.green : COL.ink, stroke: false, ar: false }); st.text('/' + this.reps, a.x + 34, GROUND + 51, { size: 20, stroke: false, alpha: 0.6, ar: false }); }
       if (this.phase === 'go') for (let k = 0; k < P.n; k++) { const a = this.cast.anchor[k], c = this.cnt[k]; if (!a || !c.m || this.fin[k]) continue;
-        // the form bar: fills as the move gets bigger; the star at the top is a full move
-        const bx = a.x + 92, by = GROUND - 250, bh = 210, lv = c.level, full = lv >= 0.85;
-        g.fillStyle = 'rgba(255,255,255,0.8)'; st.rrect(bx - 13, by - 6, 26, bh + 12, 13); g.fill();
-        g.fillStyle = full ? '#ffd133' : PCOL[k]; st.rrect(bx - 8, by + bh * (1 - lv), 16, Math.max(8, bh * lv), 8); g.fill();
-        g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx - 13, by + bh * 0.15); g.lineTo(bx + 13, by + bh * 0.15); g.stroke();
-        st.sprite('star', bx, by - 26, full ? 46 : 34, { center: true, alpha: full ? 1 : 0.55 });
-        if (c.big) st.text('★' + c.big, bx, by + bh + 24, { size: 22, color: '#d98c0d', stroke: false, ar: false }); }
+        // the form bar: fills as the move gets bigger; the star at its end is a full move. It lies under the counter,
+        // below the feet, where no raised hand can ever cross it.
+        const bw = 104, bx = a.x - bw / 2, by = GROUND + 69, lv = c.level, full = lv >= 0.85;
+        g.fillStyle = 'rgba(0,0,0,0.10)'; st.rrect(bx, by, bw, 8, 4); g.fill();
+        g.fillStyle = full ? '#ffd133' : PCOL[k]; st.rrect(bx, by, Math.max(8, bw * lv), 8, 4); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx + bw * 0.85, by - 2); g.lineTo(bx + bw * 0.85, by + 10); g.stroke();
+        st.sprite('star', a.x + 84, GROUND + 52, full ? 40 : 28, { center: true, alpha: full ? 1 : 0.5 });
+        if (c.big) st.text('★' + c.big, a.x - 90, GROUND + 54, { size: 20, color: '#d98c0d', stroke: false, ar: false }); }
       if (this.phase === 'go' && this.hint) st.text(t('step_back_w'), W / 2, 286, { size: 30, color: COL.purple, sw: 8, maxW: 900 });
       const n = this.list.length; for (let k = 0; k < n; k++) { g.fillStyle = k < this.ei ? COL.green : k === this.ei ? COL.yellow : 'rgba(255,255,255,0.75)'; g.beginPath(); g.arc(W / 2 - (n - 1) * 16 + k * 32, 132, 0, 0, Math.PI * 2); g.fill(); }
     }

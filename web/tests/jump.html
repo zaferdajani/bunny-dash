@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>jump filmstrip</title>
+<body style="margin:0;background:#cfeeff"><canvas id="c"></canvas>
+<script type="module">
+// One hop of a (simulated) player, drawn through the same path as a real player: /tests/jump.html?kinds=girl_pigtails,me
+// The strip shows idle, crouch, top of the jump and landing. window.frame(t) draws a single moment (for previews).
+import { Character, loadRig } from '../js/render/cutout.js';
+import { DEMOS, track } from '../js/core/rig.js';
+const q = new URLSearchParams(location.search), kinds = (q.get('kinds') || 'girl_pigtails,me').split(','), H = +(q.get('h') || 300);
+const MOM = [['idle', 0.02], ['crouch', 0.25], ['jump top', 0.45], ['landing', 0.68], ['settle', 0.86]], keys = [...DEMOS.hops.map(k => [k[0] + 0.6, k[1], k[2]])]; keys.unshift([0, DEMOS.hops[0][1]]);
+const cw = Math.round(H * 0.95), chh = Math.round(H * 1.55), c = document.getElementById('c'), g = c.getContext('2d');
+const rigs = await Promise.all(kinds.map(loadRig));
+// run one character from standing through the hop and call `at` on every frame
+function play(kind, each) {
+  const ch = new Character(kind); ch._init(); ch.blinkAt = 99; let t = 0;
+  for (let i = 0; i < 60 * 2.4; i++) { const dt = 1 / 60, k = track(keys, t, false); ch.live(k.pose, { ox: k.ox, oy: k.oy, mouth: 'smile' }); ch.update(dt); each(ch, t - 0.6, dt); t += dt; }
+}
+const ground = (x, y) => { g.fillStyle = '#b7e08a'; g.fillRect(x - cw / 2, y, cw, chh); };
+function strip() {
+  c.width = MOM.length * cw; c.height = kinds.length * chh; g.fillStyle = '#cfeeff'; g.fillRect(0, 0, c.width, c.height);
+  kinds.forEach((kind, r) => { const done = {};
+    play(kind, (ch, t) => MOM.forEach(([name, at], i) => { if (done[i] || t < at) return; done[i] = 1; const x = i * cw + cw / 2, y = r * chh + chh - 46; ground(x, y - 6); ch.draw(g, x, y, H);
+      g.fillStyle = '#234'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(name, x, y + 34); })); });
+}
+window.frame = t0 => { c.width = kinds.length * cw; c.height = chh; g.fillStyle = '#cfeeff'; g.fillRect(0, 0, c.width, c.height);
+  kinds.forEach((kind, r) => { let did = false; play(kind, (ch, t) => { if (did || t < t0) return; did = true; const x = r * cw + cw / 2, y = chh - 46; ground(x, y - 6); ch.draw(g, x, y, H); }); }); };
+strip(); window.sheetReady = true;
+</script>

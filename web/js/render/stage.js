@@ -164,10 +164,10 @@ export class Stage {
   }
 
   // ---------- particles (kept gentle; "calm visuals" turns them down) ----------
-  confetti(x, y, n = 40) {
+  confetti(x, y, n = 40, push = 0) {   // push: sideways drift in px/s (used to throw confetti away from a face)
     if (this.calm) n = Math.round(n / 5);
     const cols = [COL.pink, COL.yellow, COL.blue, COL.green, COL.purple, COL.orange];
-    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = 180 + Math.random() * 420; this.parts.push({ k: 'c', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 260, r: Math.random() * 6, vr: (Math.random() - .5) * 12, s: 7 + Math.random() * 8, col: cols[i % cols.length], life: 1.6 + Math.random() * 0.8, t: 0 }); }
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = 180 + Math.random() * 420; this.parts.push({ k: 'c', x, y, vx: Math.cos(a) * sp * (push ? 0.55 : 1) + push, vy: Math.sin(a) * sp - 260, r: Math.random() * 6, vr: (Math.random() - .5) * 12, s: 7 + Math.random() * 8, col: cols[i % cols.length], life: 1.6 + Math.random() * 0.8, t: 0 }); }
   }
   sparkle(x, y, n = 10, col = '#fff6a8') {
     if (this.calm) n = Math.round(n / 3);

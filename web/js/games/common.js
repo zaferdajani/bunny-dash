@@ -113,8 +113,9 @@ export function praise(app, cast, i, o = {}) {
   P.p[i].stars += o.stars ?? 1; record(app.gameId, '_star', true, o.stars ?? 1);
   if (cast) cast.cheer(i);
   const x = a ? a.top[0] : W / 2, y = a ? a.top[1] + 40 : 300;
-  if (!o.quiet) { A.sfx('chime'); st.confetti(x, y, 26); } else { A.sfx('star', 0.7); st.sparkle(x, y, 10); }
-  st.flyStar(x, y, W / 2 + (P.n === 1 ? 0 : (i - (P.n - 1) / 2) * 130) - 40, 60);
+  // celebration goes off beside and above the character, never across the face
+  if (!o.quiet) { A.sfx('chime'); st.confetti(x - 115, y - 30, 13, -230); st.confetti(x + 115, y - 30, 13, 230); } else { A.sfx('star', 0.7); st.sparkle(x - 70, y - 70, 5); st.sparkle(x + 70, y - 70, 5); }
+  st.flyStar(x, y - 60, W / 2 + (P.n === 1 ? 0 : (i - (P.n - 1) / 2) * 130) - 40, 60);
   if (o.voice !== false && !A.speaking()) { app.yay = ((app.yay || 0) + 1) % YAYS.length; A.say(YAYS[app.yay]); }
 }
 

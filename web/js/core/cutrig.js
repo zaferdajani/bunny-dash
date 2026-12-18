@@ -118,6 +118,11 @@ export function fromJoints(rig, j, base, opt = {}) {
     const drop = clamp(1 - legNow / opt.legRef, 0, 0.7) * (Math.abs(rig.byName.lowerLegL.offset[1]) + Math.abs(rig.byName.footL.offset[1])) * PROP.LEG;
     if (drop > 4) { const oy = p.root.y; squat(rig, p, drop); p.root.y += Math.min(0, oy); }   // the hips' own drop is already in the bend
   }
+  // in the air: knees tuck up and toes point down (a child's legs hang nearly straight in a real hop; this is the cartoon's part)
+  if ((opt.oy || 0) < -0.1 && !(p.scale && p.scale.upperLegL)) {
+    const tk = smooth((-opt.oy - 0.1) / 0.45), oy = p.root.y; squat(rig, p, 12 * tk); p.root.y = oy;
+    p.angles.footL = (p.angles.footL || 0) - 14 * tk; p.angles.footR = (p.angles.footR || 0) + 14 * tk;
+  }
   p.root.sx = opt.back ? -1 : 1;
   p.variants = {};
   const up = Math.min(j[15][1], j[16][1]) < sh[1];
@@ -163,7 +168,7 @@ function headHands(rig, p, j) {
 //  wrist     45 either way in this view.
 // Bones keep their length. The one cartoon allowance is a mild lengthening (up to ARM) as the arm goes above the shoulder,
 // because a real arm reaches well past the top of a real head and these heads are two and a half times too big.
-export const PROP = { ARM: 1.38, ARM_DOWN: 1.0, LEG: 1.15, SHOULDER_LIFT: 10, SHOULDER_IN: 3.5, UP_MAX: 155, ACROSS_MAX: 45, ELBOW_MAX: 150, WRIST_MAX: 45,
+export const PROP = { ARM: 1.38, ARM_DOWN: 1.0, LEG: 1.15, SHOULDER_LIFT: 10, SHOULDER_IN: 3.5, HEM_LIFT: 2.6, UP_MAX: 155, ACROSS_MAX: 45, ELBOW_MAX: 150, WRIST_MAX: 45,
   LIMITS: { lowerLegL: [-150, 150], lowerLegR: [-150, 150] } };
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 // arm length follows how high the arm is: as drawn up to 75 degrees, ARM from 145 degrees up, smooth in between
@@ -186,6 +191,7 @@ export function applyProportions(rig, pose) {
   const p = copy(pose);
   for (const part of ['upperLegL', 'lowerLegL', 'upperLegR', 'lowerLegR']) { const s = (pose.scale && pose.scale[part]) || [1, 1]; p.scale[part] = [s[0], s[1] * PROP.LEG]; }
   for (const part in PROP.LIMITS) if (p.angles[part] != null) p.angles[part] = clamp(p.angles[part], PROP.LIMITS[part][0], PROP.LIMITS[part][1]);
+  let hem = 0;
   for (const side of ['L', 'R']) {
     const up = 'upperArm' + side, low = 'lowerArm' + side, hand = 'hand' + side;
     const [a, b] = armLimits(side, pose.angles[up], pose.angles[low]); p.angles[up] = a; p.angles[low] = b;
@@ -193,9 +199,11 @@ export function applyProportions(rig, pose) {
     // a longer arm is also a little thicker, so it keeps the build of an arm
     const f = armFactor(a), wide = 1 + (f - 1) * 0.5;
     for (const part of [up, low]) { const s = (pose.scale && pose.scale[part]) || [1, 1]; p.scale[part] = [s[0] * wide, s[1] * f]; }
-    const girdle = clamp((Math.abs(a) - 30) / 150, 0, 1);
+    const girdle = clamp((Math.abs(a) - 30) / 150, 0, 1); hem = Math.max(hem, girdle);
     if (girdle > 0 && rig.byName[up]) { const off = (pose.offsets && pose.offsets[up]) || rig.byName[up].offset; p.offsets[up] = [off[0] + (side === 'L' ? 1 : -1) * girdle * PROP.SHOULDER_IN, off[1] - girdle * PROP.SHOULDER_LIFT]; }
   }
+  // raised arms pull the shirt up: the whole top rides up a little over the hips and the chest lengthens slightly
+  if (hem > 0 && rig.byName.torso) { const off = (pose.offsets && pose.offsets.torso) || rig.byName.torso.offset, s = p.scale.torso || [1, 1]; p.offsets.torso = [off[0], off[1] - hem * PROP.HEM_LIFT]; p.scale.torso = [s[0], s[1] * (1 + hem * 0.035)]; }
   return p;
 }
 // Which parts are drawn in which order. An arm hangs from the shoulder blade at the BACK of the body, so once the upper
@@ -281,6 +289,7 @@ export function teach(rig) {
   const poses = rig.poses;
   Object.assign(poses.hands_up.angles, { upperArmL: 155, lowerArmL: 12, upperArmR: -155, lowerArmR: -12 });
   Object.assign(poses.high_five.angles, { upperArmR: -150, lowerArmR: -14 });
+  for (const n of ['jump', 'jump_left', 'jump_right']) if (poses[n]) { poses[n].angles.footL = (poses[n].angles.footL || 0) - 22; poses[n].angles.footR = (poses[n].angles.footR || 0) + 22; }   // toes point down at the top of a jump
   // the wave: arm up and out, forearm swinging between nearly straight and folded in towards the head
   if (poses.wave_a && poses.wave_b) { Object.assign(poses.wave_a.angles, { upperArmR: -128, lowerArmR: -52, handR: -8 }); Object.assign(poses.wave_b.angles, { upperArmR: -124, lowerArmR: -8, handR: 8 }); }
   for (const name in TOUCH) {
