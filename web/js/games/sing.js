@@ -38,7 +38,9 @@ export class Sing {
     const [w, beats] = HSKT[i]; this.wdur = beats * this.beat();
     A.bell(HSKT_TUNE[i], Math.min(0.7, this.wdur * 1.1), 0.2); A.drum(i % 2 ? 'clap' : 'kick', 0.22);
     const part = PART[w];
-    if (part) { this.cast.bunnyShow(part === 'head' ? 'headw' : part === 'face' ? 'face' : part, 'w' + this.round + '_' + i); if (this.round === 0 || this.wdur > 0.5) A.say(SAYKEY[w]); }
+    if (part) { this.cast.bunnyShow(part === 'head' ? 'headw' : part === 'face' ? 'face' : part, 'w' + this.round + '_' + i);
+      if (part === 'face' && this.cast.bunny.r && this.cast.bunny.r.poses[w]) this.cast.bunny.show(w, { token: 'w' + this.round + '_' + i });   // eyes, ears, mouth and nose each have their own place
+      if (this.round === 0 || this.wdur > 0.5) A.say(SAYKEY[w]); }
   }
   want(i) {
     if (this.feel) { if (this.phase !== 'act' || this.done[i]) return null; const v = VERSES[this.vi], m = MOVES[v.move]; return m.reps ? { key: 'v' + this.vi, loop: v.move } : { key: 'v' + this.vi, move: m.check === 'duck' ? 'duck' : m.check, react: 0.5 }; }

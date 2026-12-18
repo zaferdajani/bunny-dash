@@ -143,6 +143,21 @@ ok('a lifted sleeve is drawn behind the body, a hanging or folded-in arm in fron
   assert(order('idle', 'upperArmL') > 0, 'hanging arm stays in front');
   assert(order('wave_a', 'upperArmR') < 0 && order('wave_a', 'upperArmL') > 0, 'only the lifted arm moves behind');
 });
+ok('a live player touching a body part: the character touches the same part (checked against the song\'s real actions)', () => {
+  const r = Cut.prepare(JSON.parse(fs.readFileSync(new URL('../assets/characters/me/rig.json', import.meta.url)))); Cut.teach(r);
+  const show = (stick, opt) => { const p = Cut.fromJoints(r, STICK[stick], r.poses.idle, Object.assign({ legRef: Math.max(STICK.STAND[27][1], STICK.STAND[28][1]) - (STICK.STAND[23][1] + STICK.STAND[24][1]) / 2 }, opt)), { N } = Cut.fk(r, Cut.applyProportions(r, p)); return { p, N, hand: Cut.pt(N.handL, 0, 10), handR: Cut.pt(N.handR, 0, 10) }; };
+  let v = show('HEAD'); assert(v.hand[1] < v.N.head[5] - 55 && Math.abs(v.hand[0]) < 50, 'hands on TOP of the head, not over the face: ' + v.hand.map(Math.round));
+  v = show('SHOULD'); assert(Math.hypot(v.hand[0] - v.N.upperArmL[4], v.hand[1] - v.N.upperArmL[5]) < 24, 'hand on its own shoulder, not on the tummy: ' + v.hand.map(Math.round));
+  v = show('FACE'); assert(v.hand[1] < v.N.head[5] - 8 && v.hand[1] > v.N.head[5] - 70, 'hands on the face');
+  v = show('SQUAT'); assert(v.p.root.y > 8 && v.p.angles.upperLegL > 5, 'the character bends its knees when the player squats');
+  v = show('STAND'); assert(Math.abs(v.p.root.y) < 0.5 && Math.abs(v.p.angles.upperLegL) < 12, 'standing stays standing: ' + v.p.root.y + ' ' + v.p.angles.upperLegL);
+  // a fully folded elbow must not flip sides whichever way the noise reads it
+  const a = Cut.armLimits('L', 35, 178)[1], b = Cut.armLimits('L', 35, -178)[1]; assert.equal(a, 150); assert.equal(b, 150);
+  // the taught poses follow the song: knees = bent legs and lower body; toes = lower still; four different face places
+  const P = r.poses; assert(P.knees.root.y > 6 && P.toes.root.y > P.knees.root.y + 6, 'knees then toes go down'); assert(P.knees.angles.upperLegL <= 31, 'knees bend forward, not into a split');
+  const at = n => { const { N } = Cut.fk(r, Cut.applyProportions(r, P[n])); return Cut.pt(N.handR, 0, 10); };
+  const pts = ['eyes', 'ears', 'mouth', 'nose'].map(at); for (let i = 0; i < 4; i++) for (let k = i + 1; k < 4; k++) assert(Math.hypot(pts[i][0] - pts[k][0], pts[i][1] - pts[k][1]) > 9, 'eyes, ears, mouth and nose are different places');
+});
 ok('every character loads, shares one skeleton, and its teaching poses reach their targets', () => {
   const dir = new URL('../assets/characters/', import.meta.url); const kinds = fs.readdirSync(dir).filter(k => fs.existsSync(new URL(k + '/rig.json', dir)));
   assert(kinds.length >= 22, 'characters: ' + kinds.length);

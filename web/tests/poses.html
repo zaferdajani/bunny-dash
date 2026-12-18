@@ -8,7 +8,7 @@ const q = new URLSearchParams(location.search), kinds = (q.get('kinds') || 'bunn
 // [label, upper arm lift (deg from hanging), elbow fold (+ = in towards the head, - = out), or a stored pose name]
 const SET = [['down', 0, 0], ['30', 30, 0], ['60', 60, 0], ['T 90', 90, 0], ['120', 120, 0], ['150', 150, 0], ['up 180', 178, 0],
   ['goalpost', 90, 90], ['scarecrow', 90, -90], ['hips', 38, -100], ['flex', 85, 135], ['across', -70, 0], ['over-bend', 160, -70], ['low out', 10, -150],
-  'hands_on_head', 'shoulders', 'face', 'knees', 'toes', 'hands_up', 'wave_a', 'wave_b', 'clap_a', 'hug', 'idle'];
+  'hands_on_head', 'shoulders', 'knees', 'toes', 'eyes', 'ears', 'mouth', 'nose', 'hands_up', 'wave_a', 'wave_b', 'clap_a', 'hug', 'idle'];
 if (q.get('all')) { const r0 = await loadRig(kinds[0]); SET.length = 0; SET.push(...Object.keys(r0.poses)); }   // ?all=1: every stored pose
 const cw = 150, ch = 250, cols = Math.ceil(SET.length / 2), c = document.getElementById('c'), g = c.getContext('2d');
 c.width = cols * cw; c.height = kinds.length * 2 * ch;

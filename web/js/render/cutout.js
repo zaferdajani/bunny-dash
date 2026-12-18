@@ -81,7 +81,9 @@ export class Character {
   live(joints, opt = {}) {
     if (!this._init()) return;
     this.wanted = null; this.anim = null;
-    this.livePose = Cut.fromJoints(this.r, joints, this.r.poses.idle, opt);
+    // remember how far the standing foot is below the hips when this player stands tall (it shrinks when they squat)
+    if (joints[27] && joints[28]) { const leg = Math.max(joints[27][1], joints[28][1]) - (joints[23][1] + joints[24][1]) / 2; this.legRef = Math.max((this.legRef || 0) * 0.9995, leg); }
+    this.livePose = Cut.fromJoints(this.r, joints, this.r.poses.idle, Object.assign({ legRef: this.legRef }, opt));
   }
   update(dt) {
     if (!this._init()) return;

@@ -109,7 +109,15 @@ export function fromJoints(rig, j, base, opt = {}) {
   p.angles.handL = 0; p.angles.handR = 0;
   p.angles.head = clamp(deg(Math.atan2(j[12][1] - j[11][1], j[12][0] - j[11][0])) * 0.6 - torso * 0.3, -15, 15);
   const h = Math.hypot(sh[0] - hp[0], sh[1] - hp[1]);
-  p.root.x = (opt.ox || 0) * bu; p.root.y = (opt.oy || 0) * bu + Math.max(0, 1 - h) * 0.6 * bu;
+  p.root.x = (opt.ox || 0) * bu; p.root.y = (opt.oy || 0) * bu;
+  // bending forward: seen from the front the trunk gets shorter (it is not the whole body sinking)
+  if (h < 0.97) { p.scale = p.scale || {}; p.scale.torso = [1, clamp(h, 0.62, 1)]; }
+  // bending the knees: the hips come closer to the standing foot than when the player stands tall (opt.legRef)
+  const legNow = Math.max(j[27][1], j[28][1]) - hp[1];
+  if (opt.legRef && legNow > 0.2) {
+    const drop = clamp(1 - legNow / opt.legRef, 0, 0.7) * (Math.abs(rig.byName.lowerLegL.offset[1]) + Math.abs(rig.byName.footL.offset[1])) * PROP.LEG;
+    if (drop > 4) { const oy = p.root.y; squat(rig, p, drop); p.root.y += Math.min(0, oy); }   // the hips' own drop is already in the bend
+  }
   p.root.sx = opt.back ? -1 : 1;
   p.variants = {};
   const up = Math.min(j[15][1], j[16][1]) < sh[1];
@@ -123,7 +131,25 @@ export function fromJoints(rig, j, base, opt = {}) {
   if (opt.back) { Object.assign(p.variants, { head: 'back', torso: 'back', earL: 'back', earR: 'back' }); p.hide = ['eyes', 'mouth']; p.drawOrder = 'back'; }
   if (opt.eyes) p.variants.eyes = opt.eyes;
   p.variants.mouth = opt.mouth || 'smile';
+  headHands(rig, p, j);
   return p;
+}
+
+// A child's hand on their own head, eyes, ears, mouth or nose must land on the SAME place of the character's head. Copying
+// arm angles cannot do that (these heads are far bigger than a real one), so a hand near the face is placed by where
+// it is relative to the nose, scaled up to the character's head, and the arm is solved to reach it.
+const HEAD_NEAR = 0.95, HEAD_SURE = 0.55, HEAD_K = 118;          // torso lengths, and rig units per torso length of the face
+function headHands(rig, p, j) {
+  if (!j[0] || p.root.sx === -1) return;
+  for (const [side, w] of [['L', 15], ['R', 16]]) {
+    const vx = j[w][0] - j[0][0], vy = j[w][1] - j[0][1], d = Math.hypot(vx, vy);
+    if (d >= HEAD_NEAR || j[w][1] > (j[11][1] + j[12][1]) / 2 + 0.15) continue;
+    const k = 1 - smooth((d - HEAD_SURE) / (HEAD_NEAR - HEAD_SURE));
+    for (const part of ['upperArm' + side, 'lowerArm' + side]) p.scale[part] = [1, 1 + 0.16 * k];
+    const { N } = fk(rig, applyProportions(rig, p)), hand = N['hand' + side], head = pt(N.head, clamp(vx * HEAD_K, -54, 54), clamp(-40 + vy * HEAD_K, -68, 4));
+    reach(rig, p, side, lerp(hand[4], head[0], k), lerp(hand[5], head[1], k));
+    p.drawOrder = 'armsFront';
+  }
 }
 
 // ---------- real-body corrections: how shoulders, elbows and wrists really move ----------
@@ -147,7 +173,11 @@ const outerFold = el => el <= 45 ? 110 : el <= 90 ? lerp(110, 95, (el - 45) / 45
 // one arm's angles brought inside what the joints can do; returns [upper, lower] (same sign convention as the pose)
 export function armLimits(side, upper, lower) {
   const sd = side === 'L' ? 1 : -1, up = clamp(armAngle('upperArm' + side, upper) * sd, -PROP.ACROSS_MAX, PROP.UP_MAX);   // + = lifted outwards
-  const fold = clamp(wrap(lower || 0) * sd * (up >= 0 ? 1 : -1), -outerFold(Math.abs(up)), PROP.ELBOW_MAX);                // + = folding in
+  // A fully folded arm reads as +179 or -179 depending on noise, and both are the same pose: take the allowed end that
+  // is nearest going round the circle, so a hand on the shoulder never flips to a hand on the tummy.
+  let fold = wrap(lower || 0) * sd * (up >= 0 ? 1 : -1); const out = outerFold(Math.abs(up));                                // + = folding in
+  if (fold > PROP.ELBOW_MAX) fold = (fold - PROP.ELBOW_MAX) <= (360 - out - fold) ? PROP.ELBOW_MAX : -out;
+  else if (fold < -out) fold = (-out - fold) <= (fold + 360 - PROP.ELBOW_MAX) ? -out : PROP.ELBOW_MAX;
   return [up * sd, fold * sd * (up >= 0 ? 1 : -1)];
 }
 
@@ -190,8 +220,8 @@ export function reach(rig, pose, side, tx, ty) {
   for (let it = 0; it < 8; it++) {
     const q = applyProportions(rig, pose), { N } = fk(rig, q);
     const up = 'upperArm' + side, low = 'lowerArm' + side;
-    const sx = N[up][4], sy = N[up][5], f = armFactor(q.angles[up]);
-    const L1 = Math.abs(rig.byName[low].offset[1]) * f, L2 = Math.abs(rig.byName['hand' + side].offset[1]) * f;
+    const sx = N[up][4], sy = N[up][5];
+    const L1 = Math.abs(rig.byName[low].offset[1]) * q.scale[up][1], L2 = Math.abs(rig.byName['hand' + side].offset[1]) * q.scale[low][1];
     const dx = tx - sx, dy = ty - sy;
     const d = clamp(Math.hypot(dx, dy), Math.sqrt(L1 * L1 + L2 * L2 - 2 * L1 * L2 * Math.cos(rad(180 - PROP.ELBOW_MAX))), L1 + L2 - 0.01);
     const phi = Math.atan2(dy, dx);
@@ -210,13 +240,40 @@ export function reach(rig, pose, side, tx, ty) {
   return pose;
 }
 
+// Where the hands go for each body part, checked against children's versions of "Head, Shoulders, Knees and Toes"
+// (Super Simple Songs' follow-along and others): hands on TOP of the head with the elbows out; hands on the knees with
+// the knees bent; hands on the feet in a deep bend; and a different place for eyes, ears, mouth and nose.
 const TOUCH = {
-  hands_on_head: N => [pt(N.head, -40, -54), pt(N.head, 40, -54)],     // palms on the sides of the head, elbows out: as high as arms this size fold
+  hands_on_head: N => [pt(N.head, -34, -66), pt(N.head, 34, -66)],
   shoulders: N => [[N.upperArmL[4] - 4, N.upperArmL[5] - 16], [N.upperArmR[4] + 4, N.upperArmR[5] - 16]],
-  knees: N => [[N.lowerLegL[4] - 4, N.lowerLegL[5] - 2], [N.lowerLegR[4] + 4, N.lowerLegR[5] - 2]],
-  toes: N => [[N.footL[4] - 6, N.footL[5] + 6], [N.footR[4] + 6, N.footR[5] + 6]],
+  knees: N => [[N.lowerLegL[4] - 2, N.lowerLegL[5] - 15], [N.lowerLegR[4] + 2, N.lowerLegR[5] - 15]],       // wrists just above, so the hands cover the knees
+  toes: N => [[N.footL[4] - 4, N.footL[5] - 11], [N.footR[4] + 4, N.footR[5] - 11]],
   face: N => [pt(N.head, -42, -38), pt(N.head, 42, -38)],
+  eyes: N => [pt(N.head, -31, -42), pt(N.head, 31, -42)],
+  ears: N => [pt(N.head, -52, -44), pt(N.head, 52, -44)],
+  mouth: N => [pt(N.head, -22, -14), pt(N.head, 22, -14)],
+  nose: N => [null, pt(N.head, 12, -26)],
 };
+// how far the body comes down (rig units) and how much the trunk folds forward (seen from the front it looks shorter)
+const BEND = { knees: { drop: 10, fold: 0.92, max: 16 }, toes: { drop: 22, fold: 0.78, max: 30 } };
+const ARM_EXTRA = { hands_on_head: 1.16 };          // the one reach these big heads need a little help with
+
+// bend the knees: the hips come down by `drop` while the feet stay where they were. Knees bend mostly FORWARD, towards
+// the camera, so from the front the thighs look shorter and the knees move out only a little (never a sideways split).
+const KNEE_OUT = 30;
+export function squat(rig, pose, drop) {
+  const full1 = Math.abs(rig.byName.lowerLegL.offset[1]) * PROP.LEG, L2 = Math.abs(rig.byName.footL.offset[1]) * PROP.LEG, D = Math.max(L2 * 0.55, full1 + L2 - drop);
+  let k = 1, A = 0, B = 0;
+  for (; k >= 0.3; k -= 0.02) {
+    const L1 = full1 * k; if (L1 + L2 <= D) continue;
+    A = deg(Math.acos(clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1))); B = deg(Math.acos(clamp((L2 * L2 + D * D - L1 * L1) / (2 * L2 * D), -1, 1)));
+    if (A <= KNEE_OUT) break;
+  }
+  pose.root.y = full1 + L2 - D; pose.scale = pose.scale || {};
+  pose.scale.upperLegL = [1, k]; pose.scale.upperLegR = [1, k];
+  Object.assign(pose.angles, { upperLegL: A, lowerLegL: -(A + B), footL: B, upperLegR: -A, lowerLegR: A + B, footR: -B });
+  return pose;
+}
 
 // rebuild the teaching poses by where the hands must be (run once per rig)
 export function teach(rig) {
@@ -227,22 +284,22 @@ export function teach(rig) {
   // the wave: arm up and out, forearm swinging between nearly straight and folded in towards the head
   if (poses.wave_a && poses.wave_b) { Object.assign(poses.wave_a.angles, { upperArmR: -128, lowerArmR: -52, handR: -8 }); Object.assign(poses.wave_b.angles, { upperArmR: -124, lowerArmR: -8, handR: 8 }); }
   for (const name in TOUCH) {
-    const fn = TOUCH[name];
-    const p = poses[name] || copy(poses.idle);
+    const fn = TOUCH[name], bend = BEND[name];
+    const p = copy((name in { eyes: 1, ears: 1, mouth: 1, nose: 1 } ? poses.face : poses[name]) || poses.idle);
+    p.scale = p.scale || {}; delete p.scale.torso; p.root.y = 0; p.angles.head = 0;
+    for (const k of ['upperLegL', 'lowerLegL', 'footL', 'upperLegR', 'lowerLegR', 'footR', 'upperArmL', 'lowerArmL', 'upperArmR', 'lowerArmR']) p.angles[k] = poses.idle.angles[k] || 0;
+    if (ARM_EXTRA[name]) for (const k of ['upperArmL', 'lowerArmL', 'upperArmR', 'lowerArmR']) p.scale[k] = [1, ARM_EXTRA[name]];
     let l, r;
-    const reachMax = (Math.abs(rig.byName.lowerArmL.offset[1]) + Math.abs(rig.byName.handL.offset[1])) * PROP.ARM_DOWN - 6;
     const far = () => {
       const { N: M } = fk(rig, applyProportions(rig, p)); [l, r] = fn(M);
-      return Math.max(Math.hypot(l[0] - M.upperArmL[4], l[1] - M.upperArmL[5]), Math.hypot(r[0] - M.upperArmR[4], r[1] - M.upperArmR[5]));
+      return Math.max(...[[l, M.upperArmL], [r, M.upperArmR]].map(([h, m]) => h ? Math.hypot(h[0] - m[4], h[1] - m[5]) : 0));
     };
-    p.scale = p.scale || {};
-    let sy = (p.scale.torso && p.scale.torso[1]) || 1;
-    const bends = name === 'knees' || name === 'toes';                   // only reaching DOWN bends the body
-    let d = far();
-    while (bends && d > reachMax && sy > 0.35) {
-      sy -= 0.03; p.scale.torso = [(p.scale.torso && p.scale.torso[0]) || 1, sy]; p.angles.head = 8; d = far();
-    }
-    reach(rig, p, 'L', l[0], l[1]); reach(rig, p, 'R', r[0], r[1]);
+    if (bend) {                                                            // reaching DOWN: bend the knees, fold a little, never squash
+      const armLen = (Math.abs(rig.byName.lowerArmL.offset[1]) + Math.abs(rig.byName.handL.offset[1])) * PROP.ARM_DOWN - 4;
+      let drop = bend.drop, fold = bend.fold;
+      for (;;) { squat(rig, p, drop); p.scale.torso = [1, fold]; p.angles.head = name === 'toes' ? 6 : 3; if (far() <= armLen || (drop >= bend.max && fold <= 0.6)) break; if (drop < bend.max) drop += 2; else fold -= 0.04; }
+    } else far();
+    if (l) reach(rig, p, 'L', l[0], l[1]); if (r) reach(rig, p, 'R', r[0], r[1]);
     p.drawOrder = 'armsFront';
     poses[name] = p;
   }
