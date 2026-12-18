@@ -1,15 +1,17 @@
-// NUMBER HOP: numbers you can see, hear, read and feel in your body. Rounds take turns between two kinds:
-//  count - a numeral with that many carrots: jump (or lift your arms) that many times while Bunny counts out loud.
-//          Each player has their own counter; extra jumps are simply not counted, so nobody can get it wrong.
-//  find  - number bubbles around each player's own character, popped with the hands:
-//          1) hear and see a numeral, find the same one   2) count the pictures, find how many (quantity -> numeral:
-//          the step that matters for children who read numerals long before they mean anything)
-//          3) what comes next   4) two groups together (oldest level only).
+// NUMBER HOP: numbers you can see, hear, read and feel in your body. Two kinds of round:
+//  count - a numeral with that many carrots and a move: JUMP, CLAP, STOMP, TURN AROUND or HANDS UP. Bunny shows the move,
+//          then counts out loud with the player, one number for every jump / clap / stomp / turn the camera sees.
+//          Each player has their own counter; extra moves are simply not counted, so nobody can get it wrong.
+//          At the end the number is said back with a cheer ("Yes! That is four. Excellent!").
+//  find  - every third round: number bubbles around each player's own character, popped with the hands:
+//          hear and see a numeral and find it; count the pictures and find how many (quantity -> numeral: the step that
+//          matters for children who read numerals long before they mean anything); what comes next; two groups together.
 // A wrong bubble only wobbles, the right one glows after a while, and the answer is always said back at the end.
 import { W, H, COL, PCOL } from '../render/stage.js';
 import { t, state as lang } from '../core/i18n.js';
 import { settings, record } from '../core/settings.js';
 import { Cast, hud, praise, endScreen, backdrop, GROUND } from './common.js';
+import { MOVES } from '../core/rig.js';
 import { shuffle } from './copy.js';
 import { Bubbles } from './bubbles.js';
 import { RepCounter } from './exercise.js';
@@ -17,28 +19,51 @@ import * as A from '../core/audio.js';
 
 const PICS = ['apple', 'star', 'balloon', 'strawberry', 'banana', 'heart'];
 export const digits = n => lang.lang === 'ar' ? String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
+// the moves that can be counted: [id, the MOVES entry Bunny shows, most repeats, spoken prompt]
+const GEST = { hops: ['jump', 8, 'num_jump'], clap: ['clap', 8, 'num_clap'], stomp: ['stomp', 8, 'num_stomp'], turn: ['turn', 3, 'num_turn'], arms: ['up', 8, 'num_arms'] };
+const BRAVO = ['bravo1', 'bravo2', 'bravo3', 'bravo4', 'bravo5'];
+// counts one player's repeats of one move, from the body points alone
+export class GestureCounter {
+  constructor(id, sens, aspect) { this.id = id; this.count = 0; this.on = false; this.lastAt = -1e9; this.turning = false; this.rep = id === 'hops' || id === 'arms' ? new RepCounter(id, sens, aspect) : null; }
+  update(pl, P, k) {
+    let done = false; const lm = pl.lm, t = P.t;
+    if (this.rep) done = this.rep.update(lm, P.rulerOf(k), pl.events);
+    else if (this.id === 'turn') {                                         // away from the camera and back = one turn
+      if (!this.turning) { pl.chk.start({ id: 'turn' }, t); this.turning = true; }
+      if (pl.chk.update(lm, t, pl.events, pl.cls).done) { done = true; this.turning = false; }
+    } else if (lm && lm[11] && lm[12] && lm[23] && lm[24]) {              // clap: hands meet then part; stomp: a foot lifts then lands
+      const S = pl.chk.size(lm, t, pl.cls && pl.cls.base), now = pl.chk.test(this.id === 'stomp' ? 'footup' : 'clap', lm, S);
+      if (now && !this.on) this.on = true;
+      else if (!now && this.on) { this.on = false; if (t - this.lastAt > 220) { done = true; this.lastAt = t; } }
+    }
+    if (done) this.count++;
+    return done;
+  }
+}
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 export class Numbers extends Bubbles {
   constructor(app) {
     super(app, { id: 'words', quiet: true });
-    const lv = settings.level; this.max = lv === 'little' ? 5 : 10; this.goal = lv === 'little' ? 6 : 8;
-    this.pool = shuffle(Array.from({ length: this.max }, (_, i) => i + 1)); this.finds = 0; this.counts = 0; this.cnt = []; this.fin = []; this.said = 0; this.kind = null;
+    const lv = settings.level; this.max = lv === 'little' ? 5 : 10; this.goal = lv === 'little' ? 6 : 9;
+    this.pool = shuffle(Array.from({ length: this.max }, (_, i) => i + 1)); this.finds = 0; this.counts = 0; this.bravo = Math.floor(Math.random() * BRAVO.length);
+    this.moves = shuffle(Object.keys(GEST).filter(g => g !== 'hops' || settings.mJump)); if (settings.mJump) this.moves = ['hops', ...this.moves.filter(g => g !== 'hops')];   // the game is called Number Hop: jumping comes first
+    this.cnt = []; this.fin = []; this.said = 0; this.kind = null;
     A.playMusic('exercise', 0.3); A.say('num_intro');
   }
   nextN(lo = 1, hi = this.max) { for (let k = 0; k < this.pool.length; k++) { const n = this.pool[k]; if (n >= lo && n <= hi) { this.pool.splice(k, 1); this.pool.push(n); return n; } } return lo; }
   startRound() {
     const P = this.app.players, lv = settings.level; this.round++; this.pt = 0; this.done = [false, false, false, false]; this.hinted = false; this.said = 0;
     for (let i = 0; i < 4; i++) this.bub[i] = [];
-    if (this.round % 2 === 0) {                                             // ----- count with your body
-      const move = settings.mJump && this.counts % 2 === 0 ? 'hops' : 'arms', n = this.nextN(1, lv === 'little' ? 5 : 8);
+    if (this.round % 3 !== 2) {                                             // ----- count with your body
+      const move = this.moves[this.counts % this.moves.length], G = GEST[move], n = this.nextN(1, Math.min(G[1], lv === 'little' ? 5 : 8));
       this.kind = 'count'; this.phase = 'count'; this.counts++; this.target = { key: n, move };
-      this.cnt = [0, 1, 2, 3].map(() => new RepCounter(move, settings.sens, P.aspect)); this.fin = [false, false, false, false];
-      this.cast.bunnyShow('wave', 'n' + this.round); A.sayQueue([move === 'hops' ? 'num_jump' : 'num_arms', 'n' + n]);
+      this.cnt = [0, 1, 2, 3].map(() => new GestureCounter(move, settings.sens, P.aspect)); this.fin = [false, false, false, false];
+      this.cast.bunnyShow(G[0], 'n' + this.round); A.sayQueue([G[2], 'n' + n]);   // Bunny shows the move while the prompt is spoken
       return;
     }
     const f = this.finds++; let kind = f === 0 ? 'numeral' : 'many', n, a = 0, b = 0;   // ----- find the number
-    if (lv !== 'little' && f >= 2) kind = f % 2 === 0 ? 'next' : (lv === 'big' ? 'add' : 'many');
+    if (lv !== 'little') kind = ['many', 'next', lv === 'big' ? 'add' : 'many'][f % 3];
     if (kind === 'next') n = this.nextN(3, this.max);
     else if (kind === 'add') { n = this.nextN(3, this.max); a = rnd(1, n - 1); b = n - a; }
     else n = this.nextN();
@@ -52,7 +77,7 @@ export class Numbers extends Bubbles {
     if (kind === 'numeral') A.sayQueue(['num_find', 'n' + n]); else A.say('num_' + kind);
   }
   want(i) {
-    if (this.phase === 'count' && !this.fin[i]) return { key: `c${this.round}_${this.cnt[i].count}`, move: this.target.move, react: 0.45 + i * 0.1 };
+    if (this.phase === 'count' && !this.fin[i]) { const m = this.target.move; return m === 'clap' || m === 'stomp' ? { key: 'c' + this.round, loop: m, react: 0.6 + i * 0.1 } : { key: `c${this.round}_${this.cnt[i].count}`, move: m, react: 0.45 + i * 0.1 }; }
     if (this.phase === 'find' && !this.done[i]) { const b = this.bub[i].find(x => x.noun === this.target.key); return b ? { key: 'f' + this.round, reach: this.reachPt(b), react: 1.6 + i * 0.4 } : null; }
     return { key: 'rest' + this.round, reach: null };
   }
@@ -68,14 +93,14 @@ export class Numbers extends Bubbles {
       let all = true, top = 0;
       for (let k = 0; k < P.n; k++) {
         const pl = P.p[k], c = this.cnt[k];
-        if (!this.fin[k] && c.update(pl.lm, P.rulerOf(k), pl.events)) {
+        if (!this.fin[k] && c.update(pl, P, k)) {
           this.cast.glow[k] = 0.8; A.sfx('tick', 0.5); record('numbers', 'count_moves', true);
           if (c.count >= n) { this.fin[k] = true; praise(app, this.cast, k, { voice: false }); }
         }
         top = Math.max(top, Math.min(n, c.count)); if (P.seen(k) || P.n === 1) all = all && this.fin[k];
       }
       if (top > this.said) { this.said = top; A.say('n' + top); }           // Bunny counts with the leader
-      if ((all && this.pt > 1) || this.pt > 10 + n * 3) this.reveal();
+      if ((all && this.pt > 1) || this.pt > 12 + n * 3.5) this.reveal(all);
       return;
     }
     if (this.phase === 'find') {
@@ -89,16 +114,21 @@ export class Numbers extends Bubbles {
         }
         if (P.seen(i) || P.n === 1) all = all && this.done[i]; any = any || this.done[i];
       }
-      if ((all && any) || this.pt > 16) { for (let i = 0; i < P.n; i++) if (!this.done[i] && P.seen(i)) record('numbers', this.skill(), false); this.reveal(); }
+      if ((all && any) || this.pt > 16) { for (let i = 0; i < P.n; i++) if (!this.done[i] && P.seen(i)) record('numbers', this.skill(), false); this.reveal(any); }
       return;
     }
     if (this.phase === 'show' && this.pt > 2.4 && (!A.speaking() || this.pt > 5)) { if (this.round + 1 >= this.goal) this.finish(); else this.startRound(); }
   }
-  // say the answer back, with the numeral and the pictures side by side
-  reveal() { this.phase = 'show'; this.pt = 0; this.cast.bunnyShow('clap'); A.sayQueue(['num_yes', 'n' + this.target.key]); }
+  // say the answer back, with the numeral and the pictures side by side, then a cheer when somebody did it
+  reveal(won = true) {
+    this.phase = 'show'; this.pt = 0; this.cast.bunnyShow('clap', 'r' + this.round);
+    this.cheerWord = null;
+    if (!won) return A.sayQueue(['num_yes', 'n' + this.target.key]);
+    const b = BRAVO[this.bravo++ % BRAVO.length]; A.sayQueue(['num_yes', 'n' + this.target.key, b]); this.cheerWord = t(b + '_w'); A.sfx('chime', 0.6);
+  }
   assist() {
     const P = this.app.players;
-    if (this.phase === 'count') { for (let i = 0; i < P.n; i++) if (!this.fin[i]) { this.fin[i] = true; praise(this.app, this.cast, i, { voice: false }); } this.reveal(); }
+    if (this.phase === 'count') { for (let i = 0; i < P.n; i++) if (!this.fin[i]) { this.fin[i] = true; praise(this.app, this.cast, i, { voice: false }); } this.reveal(true); }
     else if (this.phase === 'find') for (let i = 0; i < P.n; i++) if (!this.done[i]) { this.done[i] = true; praise(this.app, this.cast, i, { voice: false }); }
   }
   // n pictures in a row, in groups of five (a "five frame"), the first `lit` at full colour
@@ -117,7 +147,7 @@ export class Numbers extends Bubbles {
       st.panel(X, 128, 800, 136, { r: 36 });
       if (this.kind === 'count') {
         const top = Math.max(0, ...this.cnt.slice(0, P.n).map(c => Math.min(n, c.count)));
-        st.text(`${t(tg.move === 'hops' ? 'num_jump_w' : 'num_arms_w')}  ×  ${num}`, W / 2, 156, { size: 28, stroke: false, maxW: 720 });
+        const mv = MOVES[GEST[tg.move][0]]; st.text(`${lang.lang === 'ar' ? mv.ar : mv.en}  ×  ${num}`, W / 2, 156, { size: 30, color: COL.purple, stroke: false, maxW: 720 });
         big(num, X + 78); this.row('carrot', n, W / 2 + 60, 214, n > 6 ? 50 : 58, show ? n : top);
       } else {
         st.text(t('num_' + this.kind + '_w'), W / 2, 156, { size: 28, stroke: false, maxW: 720 });
@@ -130,8 +160,9 @@ export class Numbers extends Bubbles {
       }
       if (this.kind === 'count') for (let k = 0; k < P.n; k++) { const a = this.cast.anchor[k]; if (!a) continue; const c = Math.min(n, this.cnt[k].count);
         st.panel(a.x - 62, GROUND + 22, 124, 60, { r: 24, border: PCOL[k] }); st.text(digits(c), a.x - 14, GROUND + 54, { size: 44, color: this.fin[k] ? COL.green : COL.ink, stroke: false }); st.text('/' + num, a.x + 34, GROUND + 58, { size: 22, stroke: false, alpha: 0.6 }); }
-      for (let k = 0; k < this.goal; k++) { g.fillStyle = k < this.round ? COL.green : k === this.round ? COL.yellow : 'rgba(255,255,255,0.75)'; g.beginPath(); g.arc(W / 2 - (this.goal - 1) * 13 + k * 26, H - 22, 7, 0, Math.PI * 2); g.fill(); }
+      for (let k = 0; k < this.goal; k++) { g.fillStyle = k < this.round ? COL.green : k === this.round ? COL.yellow : 'rgba(255,255,255,0.75)'; g.beginPath(); g.arc(34 + k * 24, H - 20, 7, 0, Math.PI * 2); g.fill(); }
     }
+    if (show && this.cheerWord) { const k = Math.min(1, this.pt / 0.25); st.text(this.cheerWord, W / 2, 322, { size: 84 * (0.6 + 0.4 * k) * (1 + 0.03 * Math.sin(st.time * 6)), color: COL.pink, sw: 16, maxW: 900 }); }   // the cheer stays up while it is spoken
     const r = hud(app, { title: t('g_numbers'), did: this.phase === 'find' || this.phase === 'count' });
     if (r === 'did') this.assist();
     this.presence.draw();

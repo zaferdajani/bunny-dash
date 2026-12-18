@@ -50,9 +50,9 @@ await game('party-mirror', { id: 'party', players: 3, max: 70, shotAt: 12, prep:
 await game('bubbles-2', { id: 'bubbles', players: 2, max: 100, shotAt: 6, check: r => all(r, 10) });
 await game('words-2', { id: 'words', players: 2, max: 200, shotAt: 8, check: r => all(r, 5) });
 await game('words-ar', { id: 'words', lang: 'ar', max: 200, shotAt: 8, check: r => all(r, 5) });
-await game('numbers-1', { id: 'numbers', max: 240, shotAt: 9, check: r => all(r, 6) });
-await game('numbers-3', { id: 'numbers', players: 3, max: 260, shotAt: 30, check: r => all(r, 6) });
-await game('numbers-ar', { id: 'numbers', lang: 'ar', players: 2, max: 260, shotAt: 22, check: r => all(r, 6) });
+await game('numbers-1', { id: 'numbers', max: 320, shotAt: 9, check: r => all(r, 6) });
+await game('numbers-3', { id: 'numbers', players: 3, max: 320, shotAt: 30, check: r => all(r, 6) });
+await game('numbers-ar', { id: 'numbers', lang: 'ar', players: 2, max: 320, shotAt: 22, check: r => all(r, 6) });
 await game('calm-1', { id: 'calm', max: 120, shotAt: 30, check: r => { assert(r.ended); assert(r.stars[0] >= 4); } });
 
 console.log('controls: a player who only stands there (tests must be able to fail)');

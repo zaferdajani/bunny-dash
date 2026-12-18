@@ -99,6 +99,14 @@ ok('shoulders and elbows stay inside what real joints can do', () => {
   // arms keep their drawn length up to shoulder height and never grow by more than PROP.ARM
   assert.equal(Cut.armFactor(0), 1); assert.equal(Cut.armFactor(60), 1); assert(Cut.armFactor(90) < 1.06); assert(Cut.armFactor(180) <= Cut.PROP.ARM);
 });
+ok('a lifted sleeve is drawn behind the body, a hanging or folded-in arm in front', () => {
+  const r = Cut.prepare(JSON.parse(fs.readFileSync(new URL('../assets/characters/me/rig.json', import.meta.url)))); Cut.teach(r);
+  const order = (name, part) => { const f = Cut.applyProportions(r, r.poses[name]), l = Cut.drawList(r, f, r.poses[name].drawOrder); return l.indexOf(part) - l.indexOf('torso'); };
+  assert(order('hands_up', 'upperArmL') < 0 && order('hands_up', 'upperArmR') < 0, 'raised sleeves must be behind the torso');
+  assert(order('hands_up', 'handL') > 0 && order('hands_on_head', 'handL') > 0, 'hands stay in front');
+  assert(order('idle', 'upperArmL') > 0, 'hanging arm stays in front');
+  assert(order('wave_a', 'upperArmR') < 0 && order('wave_a', 'upperArmL') > 0, 'only the lifted arm moves behind');
+});
 ok('every character loads, shares one skeleton, and its teaching poses reach their targets', () => {
   const dir = new URL('../assets/characters/', import.meta.url); const kinds = fs.readdirSync(dir).filter(k => fs.existsSync(new URL(k + '/rig.json', dir)));
   assert(kinds.length >= 22, 'characters: ' + kinds.length);

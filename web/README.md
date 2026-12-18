@@ -36,7 +36,7 @@ Put the body-tracking model inside the build so it works offline (otherwise it i
 | Bunny Says | 1–4 | following a spoken + written direction with the picture prompt faded (Bunny shows only if needed) |
 | Bubble Pop | 1–4 | reaching high / wide / low, cause and effect (youngest players) |
 | Word Catch | 1–4 | reading for meaning: picture+word → word alone → "what" question → answer modelled as a sentence |
-| Number Hop | 1–4 | numbers in the body: jump or lift arms N times while Bunny counts; then pop the right number bubble (numeral match → how many → what comes next → adding) |
+| Number Hop | 1–4 | numbers in the body: Bunny shows a move (jump, clap, stomp, turn around, hands up) and counts aloud with each one the camera sees, then cheers; every third round is a number bubble (numeral match → how many → what comes next → adding) |
 | Head, Shoulders, Knees & Toes | 1–4 | body parts, rhythm, speeding up |
 | My Feelings Song | 1–4 | feeling words tied to one action each, in the first person ("I feel happy!") |
 | Dance Party / Dance Battle | 1–4 | holding a shape; pose matching |
@@ -98,7 +98,7 @@ Arms keep their drawn length up to shoulder height and lengthen by at most 38% o
 ## Voices and music
 
 - English: Bunny's voice is Kokoro-82M `af_heart` (Apache-2.0), speed 0.95, +3.5 semitones: the same voice as
-  the first game. All 193 English lines are recorded (`tools/make_voice.py`).
+  the first game. All 201 English lines are recorded (`tools/make_voice.py`).
 - Arabic: no recorded clips are bundled. The earlier Piper `ar_JO-kareem` clips were removed (unlicensed training
   data). Every Arabic line is read by the device's own offline Arabic voice until a licensed voice is recorded.
 - Music and sound effects: CC0. Every asset and its licence is listed in `CREDITS.md`. The sing-along tunes are synthesised.

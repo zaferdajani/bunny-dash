@@ -168,14 +168,17 @@ export function applyProportions(rig, pose) {
   }
   return p;
 }
-// which parts are drawn in which order: an upper arm lifted above the shoulder goes behind the head (it lies beside the
-// ear, not across the face), while its forearm and hand stay in front so a hand can still rest on the head
+// Which parts are drawn in which order. An arm hangs from the shoulder blade at the BACK of the body, so once the upper
+// arm lifts away from the side its sleeve is drawn behind the torso and head: it comes out from behind the shoulder and
+// never lies across the chest. A hanging arm, or one folded across the body (clap, hug), stays in front. Forearms and
+// hands keep their place, so a hand can still rest on the head, face or tummy.
+export const SLEEVE_BEHIND = 28;
 export function drawList(rig, fixed, name) {
   const list = rig.drawOrders[name || 'default'] || rig.drawOrders.default;
-  if (name !== 'armsFront') return list;
-  const behind = ['L', 'R'].filter(s => Math.abs(fixed.angles['upperArm' + s] || 0) > 112).map(s => 'upperArm' + s);
+  if (name === 'back' || name === 'side') return list;
+  const behind = [['L', 1], ['R', -1]].filter(([s, sd]) => (fixed.angles['upperArm' + s] || 0) * sd > SLEEVE_BEHIND).map(([s]) => 'upperArm' + s);
   if (!behind.length) return list;
-  const out = list.filter(n => !behind.includes(n)), at = out.indexOf('head');
+  const out = list.filter(n => !behind.includes(n)), at = out.indexOf('torso');
   if (at < 0) return list;
   out.splice(at, 0, ...behind); return out;
 }
