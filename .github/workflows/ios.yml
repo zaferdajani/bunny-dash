@@ -63,7 +63,7 @@ jobs:
           shot 2-tv-mode 25 -BDDemoTV
           shot 3-tv-mode-after-tap 35 -BDDemoTV -BDDemoTap
           xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'eventMessage CONTAINS "BD "' > shots/app-log.txt 2>&1 || true
-          cat shots/app-log.txt | tail -20
+          grep "BunnyDash" shots/app-log.txt | grep "BD " | tail -20 || true
 
       - uses: actions/upload-artifact@v4
         with:
@@ -83,3 +83,4 @@ jobs:
           if [ "${{ github.ref_name }}" = "main" ]; then KIND="--latest"; else KIND="--prerelease"; fi
           gh release create "$TAG" ios/out/BunnyDash.ipa --target "${{ github.sha }}" \
             --title "Bunny Dash iPhone app, native (build ${{ github.run_number }})" --notes-file ios/RELEASE_NOTES.md $KIND
+          gh release upload "$TAG" ios/shots/1-phone-only.png ios/shots/2-tv-mode.png || true

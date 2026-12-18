@@ -214,6 +214,11 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     // MARK: navigation
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         applyMode()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {   // one line in the log: did the packed game start?
+            webView.evaluateJavaScript("location.protocol+' '+JSON.stringify(window.__bdState?window.__bdState():{started:false})+' native='+!!(window.BDNative&&window.BDNative.camera)+' err='+(window.app&&window.app.lastError||'')") { r, e in
+                NSLog("BD game: \(String(describing: r)) \(e.map { String(describing: $0) } ?? "")")
+            }
+        }
         if Hub.demoTap {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
                 webView.evaluateJavaScript("window.__bdTapAtId && window.__bdTapAtId('btnTouch')") { r, _ in NSLog("BD demo tap: \(String(describing: r))") }
