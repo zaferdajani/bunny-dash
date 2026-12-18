@@ -1,0 +1,9 @@
+@font-face { font-family: "Fredoka"; src: url("../assets/fonts/Fredoka-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Baloo 2"; src: url("../assets/fonts/Baloo2.ttf") format("truetype"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Noto Naskh Arabic"; src: url("../assets/fonts/NotoNaskhArabic.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+html, body { margin: 0; height: 100%; background: #1d1630; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; }
+/* the camera picture is only an input: it is never shown as a page element (the scan screen paints it into the canvas) */
+#cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; left: 0; top: 0; }
+#rotate { display: none; position: fixed; inset: 0; background: #ff70a1; color: #fff; font: 600 30vw/1 system-ui; align-items: center; justify-content: center; z-index: 5; }
+@media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }

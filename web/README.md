@@ -1,0 +1,95 @@
+# Bunny Dash: Move & Play (web build, v2)
+
+Body-controlled games for children on a phone and a TV, with no console. **The phone's camera is the scanner**
+(MediaPipe Pose, 33 body points per person, up to 4 people, all on the device). **The TV shows only the game.**
+One code base runs in a phone browser, as an installable web app, and inside the native iOS / Android shells.
+
+This build is a port of the LÖVE reference game in `../love` (same rules, numbers, characters and voices),
+extended to 1–4 players and twelve games, so it finally runs on the phone itself.
+
+## Play it
+
+    cd web/tests && npm install && node serve.mjs        # then open http://localhost:8123
+
+A camera needs **https** (or localhost). On a phone, open the published page, tap START, then:
+
+| Choice | What it is for |
+|---|---|
+| **PLAY ON THIS SCREEN** | The phone is camera and game. Mirror the phone to the TV (AirPlay, Smart View, Chromecast screen cast, HDMI). In the iPhone app (`../ios`) the TV shows only the game and the phone keeps the camera and buttons. |
+| **PHONE = CAMERA, TV = GAME** | Open `tv.html` in the TV's browser (or the Android app on a TV box). It shows a 4-digit number; type it on the phone. Only body-point numbers and button presses travel, peer to peer on the home Wi-Fi. The phone becomes a remote with the TV's own buttons. In Chrome, **CAST** opens the TV page on a Cast device by itself. |
+| **PLAY WITHOUT CAMERA** | Touch, keyboard (arrows / space) or a TV remote. A stick figure does the moves. |
+| **WATCH A DEMO** | Simulated players play by themselves. |
+
+First run with a camera: **room scan** (counts the people it sees head to toes, up to 4) and four easy calibration
+moves: stand still, reach up, three little jumps, one step to the side. Every step times out kindly.
+
+Put the body-tracking model inside the build so it works offline (otherwise it is fetched from Google once and cached):
+
+    node native/fetch-models.mjs web/vendor/models
+
+## The games
+
+| Game | Players | What it practises |
+|---|---|---|
+| Bunny Run | 1–4 | jump / duck / side-step on a spoken + written cue; spelling a word from collected letters |
+| Copy the Bunny | 1–4 | motor imitation of a model: show, say, write; three kind tries; never a fail |
+| Bunny Says | 1–4 | following a spoken + written direction with the picture prompt faded (Bunny shows only if needed) |
+| Bubble Pop | 1–4 | reaching high / wide / low, cause and effect (youngest players) |
+| Word Catch | 1–4 | reading for meaning: picture+word → word alone → "what" question → answer modelled as a sentence |
+| Head, Shoulders, Knees & Toes | 1–4 | body parts, rhythm, speeding up |
+| My Feelings Song | 1–4 | feeling words tied to one action each, in the first person ("I feel happy!") |
+| Dance Party / Dance Battle | 1–4 | holding a shape; pose matching |
+| Freeze Dance | 1–4 | stopping on a signal (inhibition) |
+| Exercise / Exercise Race | 1–4 | counted reps: arms, hops, squats, jumping jacks, side hops |
+| Play Together | 2–4 | high five, jump together, **Mirror Me** (copy a real person; the leader rotates) |
+| Calm Corner | 1–4 | slow stretches, three yoga shapes, paced breathing, to end a session |
+
+Grown-ups corner (hold the gear 1 s, or `P`): level (3–5 / 6–10 / 11+), speed, body sensitivity, which moves,
+voice / music / sounds, easy timing, calm visuals, big words, crowns on/off, camera lens, flip, language (EN / AR),
+break reminder, characters per player, and **today's progress per skill** (tries and successes).
+
+## Design rules that never bend
+
+1. Never a fail: no buzzer, no "wrong", no lives, no game over. A miss gets another model, then "Good try!".
+2. Show, say, write: the move's word appears only while that move is being shown.
+3. Spoken lines that a child may echo are written from the child's side ("I did it!", "I feel happy!").
+4. Not being seen is a camera fact, never the child's fault: "Come back so I can see you!", and the game waits.
+5. Privacy: the camera picture never leaves the device; no accounts, no analytics, no ads. Settings and progress
+   are stored on the device only.
+6. Short sessions: a break is offered after 10 minutes (adjustable).
+
+## How it is built
+
+    js/core/     pure logic, no DOM: oneeuro, classifier (jump/duck/lane), checker (hold moves, clap, stomp, hug...),
+                 pose (similarity, ruler), rig (stick poses, demos, songs), cutrig (cut-out skeleton maths),
+                 i18n (all text + every spoken line), settings (+ progress), audio
+    js/engine/   tracker (camera + MediaPipe), players (1-4 slots), sim (simulated people), autopilot, link (TV)
+    js/render/   stage (canvas, buttons, particles), cutout (the 22 characters)
+    js/games/    start, hub, scan, parent, sensor (phone remote) and the twelve games
+    assets/      characters (22 rigs), bg, props (cut from the Higgsfield sheets by tools/cut_sheets.py), audio, fonts
+    vendor/      MediaPipe Tasks Vision (Apache-2.0), PeerJS (MIT)
+    tools/       cut_sheets.py, make_voice.py (Bunny's voice), dump_lines.mjs, manifest.py
+
+Mirror convention (the bug that bit twice before): pose space x is mirrored, so **−x is the player's own left
+and screen-left**; a step to the own left makes the raw camera x larger and gives lane −1. There is a test for it.
+
+## Tests
+
+    cd web/tests && npm install
+    node unit.mjs                 # 14 logic tests (no browser)
+    node serve.mjs & node play.mjs   # 24 whole-game playthroughs in headless Chrome
+
+Simulated players are stick people turned into 33 landmarks and pushed through the same path as the real camera.
+The playthroughs include controls where the player only stands still (those must earn nothing), so the tests can fail.
+
+**Not covered by these tests** (needs a real device): the real pose model on a real camera, frame rate on the
+family's phone, the PeerJS link between two devices, AirPlay / Chromecast, and the native builds.
+
+## Voices and music
+
+- English: Bunny's voice is Kokoro-82M `af_heart` (Apache-2.0), speed 0.95, +3.5 semitones: the same voice as
+  the first game. All 185 English lines are recorded (`tools/make_voice.py`).
+- Arabic: 64 lines are recorded (Piper `ar_JO-kareem`, **family use only**, its training data has no licence).
+  The ~90 new Arabic lines are read by the device's own offline Arabic voice until a voice is chosen and recorded.
+- Music and sound effects: CC0 (see `../love/assets/art/CREDITS.md`). The sing-along tunes are synthesised.
+- Optional theme song: drop `assets/audio/music/theme.m4a` in and the start page uses it.

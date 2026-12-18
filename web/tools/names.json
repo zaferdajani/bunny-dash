@@ -1,0 +1,5 @@
+{"obstacles":{"0":"branch","1":"log","2":"hedge","3":"rainbow_arch","4":"mushroom_big","5":"gift_big","6":"rocks","7":"hay"},
+ "collectibles":{"0":"star_face","1":"star","2":"carrot","3":"carrot_gold","4":"beet","6":"apple","7":"orange","8":"banana","9":"strawberry","10":"heart_pink","11":"trophy","12":"heart","13":"crown","15":"medal","16":"balloon","17":"gift"},
+ "scenery":{"0":"tree","1":"tree_pink","2":"pine","3":"bush","4":"bush_flowers","5":"tulips","6":"daisies","7":"mushroom","8":"mushrooms_brown","9":"fence","10":"house_red","11":"house_blue","12":"cloud","13":"sun","14":"rainbow"},
+ "icons":{"0":"gear","1":"sound_on","2":"sound_off","3":"music_on","4":"music_off","5":"home","6":"play","7":"pause","8":"check","9":"thumb","10":"up","11":"down","12":"right","13":"camera","14":"family"},
+ "fx":{"4":"sparkle","29":"cloud_puff","31":"heart_blue","35":"heart_soft","32":"note_blue","37":"note_double","38":"note_yellow","33":"bubble_speech"}}

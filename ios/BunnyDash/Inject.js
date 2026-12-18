@@ -44,6 +44,7 @@
 
   // ---- big buttons on the phone ----
   window.__bdAction = function(a){
+    if (window.__bd2Action) return window.__bd2Action(a);          // the new game (web/) answers the phone's buttons itself
     const first = ids => { for (const s of ids){ const el = s.startsWith('#') ? document.querySelector(s) : document.querySelector(s); if (visible(el)) return el; } return null; };
     if (a === 'play'){
       const go = [...document.querySelectorAll('body > div button.big.green')].find(visible);   // the LET'S PLAY! cover after the warm-up
@@ -71,7 +72,7 @@
   let tvOn = false, camTimer = null;
   const cc = document.createElement('canvas');
   function camTick(){
-    const v = document.getElementById('video'), s = document.getElementById('skel');
+    const v = document.getElementById('video') || document.getElementById('cam'), s = document.getElementById('skel');
     if (!v) return;
     const ar = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 16 / 9, W = 360, H = Math.round(W / ar);
     if (cc.width !== W) cc.width = W; if (cc.height !== H) cc.height = H;

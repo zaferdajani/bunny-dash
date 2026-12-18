@@ -1,0 +1,210 @@
+// Cut-out character rig maths (no drawing). Port of love/systems/cutrig.lua + proportions.lua.
+// y DOWN, angles in degrees clockwise-positive and LOCAL to the parent, own-scale not inherited but it moves children.
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+
+export function prepare(r) {
+  r.byName = {}; r.order = [];
+  for (const p of r.parts) r.byName[p.name] = p;
+  const seen = {};
+  const visit = n => { if (seen[n] || n === 'root') return; const p = r.byName[n]; visit(p.parent); seen[n] = true; r.order.push(n); };
+  for (const p of r.parts) visit(p.name);
+  return r;
+}
+
+const E = {
+  linear: t => t, inOutSine: t => 0.5 - 0.5 * Math.cos(Math.PI * t), outQuad: t => 1 - (1 - t) ** 2, inQuad: t => t * t,
+  inOutCubic: t => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+  outBack: t => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2,
+};
+export const ease = (name, t) => (E[name] || E.linear)(clamp(t, 0, 1));
+
+// blend two poses; e = eased progress. Art choices (variants, hide, draw order, offsets) switch at e = 0.5.
+export function blend(a, b, e) {
+  const o = { root: {}, angles: {}, scale: {} };
+  for (const k of ['x', 'y', 'rot', 'sx', 'sy']) { const d = (k === 'sx' || k === 'sy') ? 1 : 0; o.root[k] = lerp(a.root[k] ?? d, b.root[k] ?? d, e); }
+  for (const k in a.angles) o.angles[k] = lerp(a.angles[k], b.angles[k] ?? a.angles[k], e);
+  for (const k in b.angles) if (o.angles[k] === undefined) o.angles[k] = b.angles[k];
+  const sc = (p, k) => (p.scale && p.scale[k]) || [1, 1];
+  for (const k of new Set([...Object.keys(a.scale || {}), ...Object.keys(b.scale || {})])) { const s1 = sc(a, k), s2 = sc(b, k); o.scale[k] = [lerp(s1[0], s2[0], e), lerp(s1[1], s2[1], e)]; }
+  const src = e < 0.5 ? a : b;
+  // copies, never shared: a pose edited later must not change the pose it was made from
+  const copyT = t => { const c = Array.isArray(t) ? [] : {}; for (const k in (t || {})) c[k] = Array.isArray(t[k]) ? [...t[k]] : t[k]; return c; };
+  o.variants = copyT(src.variants); o.hide = [...(src.hide || [])]; o.drawOrder = src.drawOrder || 'default'; o.offsets = copyT(src.offsets);
+  return o;
+}
+export const copy = p => blend(p, p, 0);
+
+// affine matrix [a, b, c, d, tx, ty]: x' = a x + c y + tx ; y' = b x + d y + ty  (same layout as canvas transforms)
+export const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+  m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+export const T = (x, y) => [1, 0, 0, 1, x, y];
+export const R = d => { const r = rad(d), c = Math.cos(r), s = Math.sin(r); return [c, s, -s, c, 0, 0]; };
+export const S = (x, y) => [x, 0, 0, y, 0, 0];
+export const pt = (m, px, py) => [m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]];
+
+// world matrices (origin at (x, y), u = pixels per rig unit); returns N (no own scale) and W (with own scale) per part
+export function fk(rig, pose, x = 0, y = 0, u = 1) {
+  const root = mul(mul(T(x + pose.root.x * u, y + pose.root.y * u), R(pose.root.rot || 0)), S(pose.root.sx ?? 1, pose.root.sy ?? 1));
+  const N = { root }, W = {}, own = { root: [1, 1] };
+  for (const n of rig.order) {
+    const p = rig.byName[n];
+    const off = (pose.offsets && pose.offsets[n]) || p.offset;
+    const ps = own[p.parent];
+    N[n] = mul(mul(N[p.parent], T(off[0] * ps[0] * u, off[1] * ps[1] * u)), R(pose.angles[n] || 0));
+    const s = (pose.scale && pose.scale[n]) || [1, 1];
+    own[n] = s;
+    W[n] = mul(N[n], S(s[0], s[1]));
+  }
+  return { N, W };
+}
+
+// ---------- pack pose <-> pose-space joints ----------
+export const MAP = { 11: 'upperArmL', 13: 'lowerArmL', 15: 'handL', 12: 'upperArmR', 14: 'lowerArmR', 16: 'handR',
+  23: 'upperLegL', 25: 'lowerLegL', 27: 'footL', 24: 'upperLegR', 26: 'lowerLegR', 28: 'footR' };
+
+export function bodyUnit(rig) {
+  if (rig._bu) return rig._bu;
+  const { N } = fk(rig, rig.poses.idle);
+  const sh = [(N.upperArmL[4] + N.upperArmR[4]) / 2, (N.upperArmL[5] + N.upperArmR[5]) / 2];
+  const hp = [(N.upperLegL[4] + N.upperLegR[4]) / 2, (N.upperLegL[5] + N.upperLegR[5]) / 2];
+  return (rig._bu = Math.hypot(sh[0] - hp[0], sh[1] - hp[1]));
+}
+
+export function toJoints(rig, pose) {
+  const { N } = fk(rig, pose), bu = bodyUnit(rig);
+  const hx = (N.upperLegL[4] + N.upperLegR[4]) / 2, hy = (N.upperLegL[5] + N.upperLegR[5]) / 2;
+  const j = {};
+  for (const k in MAP) j[k] = [(N[MAP[k]][4] - hx) / bu, (N[MAP[k]][5] - hy) / bu];
+  const nose = pt(N.head, 0, -30);
+  j[0] = [(nose[0] - hx) / bu, (nose[1] - hy) / bu];
+  return { j, ox: (pose.root.x || 0) / bu, oy: (pose.root.y || 0) / bu };
+}
+
+const ang = (dx, dy) => deg(Math.atan2(-dx, dy));            // 0 = hanging straight down
+const wrap = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
+
+// live joints -> a pack pose (the player's body drives the character)
+export function fromJoints(rig, j, base, opt = {}) {
+  const p = copy(base || rig.poses.idle), bu = bodyUnit(rig);
+  const midp = (a, b) => [(j[a][0] + j[b][0]) / 2, (j[a][1] + j[b][1]) / 2];
+  const sh = midp(11, 12), hp = midp(23, 24);
+  const torso = clamp(deg(Math.atan2(sh[0] - hp[0], -(sh[1] - hp[1]))), -35, 35);   // 0 = upright
+  p.angles.torso = torso;
+  const limb = (a, b, c, up, low, parentWorld) => {
+    const w1 = ang(j[b][0] - j[a][0], j[b][1] - j[a][1]), w2 = ang(j[c][0] - j[b][0], j[c][1] - j[b][1]);
+    p.angles[up] = wrap(w1 - parentWorld); p.angles[low] = wrap(w2 - w1);
+    return w2;
+  };
+  limb(11, 13, 15, 'upperArmL', 'lowerArmL', torso);
+  limb(12, 14, 16, 'upperArmR', 'lowerArmR', torso);
+  const wl = limb(23, 25, 27, 'upperLegL', 'lowerLegL', 0), wr = limb(24, 26, 28, 'upperLegR', 'lowerLegR', 0);
+  p.angles.footL = wrap(-wl); p.angles.footR = wrap(-wr);                 // feet stay flat
+  p.angles.handL = 0; p.angles.handR = 0;
+  p.angles.head = clamp(deg(Math.atan2(j[12][1] - j[11][1], j[12][0] - j[11][0])) * 0.6 - torso * 0.3, -15, 15);
+  const h = Math.hypot(sh[0] - hp[0], sh[1] - hp[1]);
+  p.root.x = (opt.ox || 0) * bu; p.root.y = (opt.oy || 0) * bu + Math.max(0, 1 - h) * 0.6 * bu;
+  p.root.sx = opt.back ? -1 : 1;
+  p.variants = {};
+  const up = Math.min(j[15][1], j[16][1]) < sh[1];
+  if (j[15][1] < sh[1]) p.variants.handL = 'open';
+  if (j[16][1] < sh[1]) p.variants.handR = 'open';
+  p.drawOrder = up ? 'armsFront' : 'default';
+  if (Math.max(j[15][1], j[16][1]) > hp[1] + 0.2 && h < 0.85) p.drawOrder = 'armsFront';
+  // arms crossing the body (hug, clap) must show in front
+  if (j[15][0] > -0.15 || j[16][0] < 0.15) p.drawOrder = 'armsFront';
+  p.hide = [];
+  if (opt.back) { Object.assign(p.variants, { head: 'back', torso: 'back', earL: 'back', earR: 'back' }); p.hide = ['eyes', 'mouth']; p.drawOrder = 'back'; }
+  if (opt.eyes) p.variants.eyes = opt.eyes;
+  p.variants.mouth = opt.mouth || 'smile';
+  return p;
+}
+
+// ---------- real-body corrections (proportions.lua) ----------
+export const PROP = { ARM: 1.7, ARM_DOWN: 1.0, LEG: 1.15, SHOULDER_LIFT: 6,
+  LIMITS: { lowerArmL: [-162, 162], lowerArmR: [-162, 162], lowerLegL: [-150, 150], lowerLegR: [-150, 150] } };
+// the arm stretch follows how high the arm is: as drawn hanging (<= 40 deg), 1.7 from 120 deg up, smooth in between
+export function armFactor(a) { let t = clamp((Math.abs(a || 0) - 40) / 80, 0, 1); t = t * t * (3 - 2 * t); return PROP.ARM_DOWN + (PROP.ARM - PROP.ARM_DOWN) * t; }
+
+// scale, limits and shoulder lift; returns a NEW pose (the input is never changed)
+export function applyProportions(rig, pose) {
+  const p = copy(pose);
+  for (const side of ['L', 'R']) {
+    const f = armFactor(pose.angles['upperArm' + side]);
+    for (const part of ['upperArm' + side, 'lowerArm' + side]) { const s = (pose.scale && pose.scale[part]) || [1, 1]; p.scale[part] = [s[0], s[1] * f]; }
+  }
+  for (const part of ['upperLegL', 'lowerLegL', 'upperLegR', 'lowerLegR']) { const s = (pose.scale && pose.scale[part]) || [1, 1]; p.scale[part] = [s[0], s[1] * PROP.LEG]; }
+  for (const part in PROP.LIMITS) if (p.angles[part] != null) p.angles[part] = clamp(p.angles[part], PROP.LIMITS[part][0], PROP.LIMITS[part][1]);
+  for (const side of ['L', 'R']) {
+    const part = 'upperArm' + side;
+    const lift = clamp((Math.abs(p.angles[part] || 0) - 90) / 80, 0, 1) * PROP.SHOULDER_LIFT;
+    if (lift > 0 && rig.byName[part]) { const off = rig.byName[part].offset; p.offsets[part] = [off[0] + (side === 'L' ? -1 : 1) * lift * 0.3, off[1] - lift]; }
+  }
+  return p;
+}
+
+const rotOf = m => deg(Math.atan2(m[1], m[0]));
+
+// place one hand at a target point (rig space), elbow bending outward; changes pose in place
+export function reach(rig, pose, side, tx, ty) {
+  for (let it = 0; it < 8; it++) {
+    const q = applyProportions(rig, pose), { N } = fk(rig, q);
+    const up = 'upperArm' + side, low = 'lowerArm' + side;
+    const sx = N[up][4], sy = N[up][5], f = armFactor(pose.angles[up]);
+    const L1 = Math.abs(rig.byName[low].offset[1]) * f, L2 = Math.abs(rig.byName['hand' + side].offset[1]) * f;
+    const dx = tx - sx, dy = ty - sy;
+    const d = clamp(Math.hypot(dx, dy), Math.abs(L1 - L2) + 0.5, L1 + L2 - 0.01);
+    const phi = Math.atan2(dy, dx);
+    const a = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    let best = null;
+    for (const sgn of [1, -1]) {
+      const ex = sx + L1 * Math.cos(phi + sgn * a), ey = sy + L1 * Math.sin(phi + sgn * a);
+      const out = side === 'L' ? -ex : ex;                               // elbow away from the body's midline
+      if (!best || out > best.out) best = { ex, ey, out };
+    }
+    const hx = sx + d * Math.cos(phi), hy = sy + d * Math.sin(phi);
+    const wUp = ang(best.ex - sx, best.ey - sy), wLow = ang(hx - best.ex, hy - best.ey);
+    pose.angles[up] = wrap(wUp - rotOf(N.torso));
+    pose.angles[low] = wrap(wLow - wUp);
+  }
+  return pose;
+}
+
+const TOUCH = {
+  hands_on_head: N => [pt(N.head, -34, -78), pt(N.head, 34, -78)],
+  shoulders: N => [[N.upperArmL[4] - 4, N.upperArmL[5] - 16], [N.upperArmR[4] + 4, N.upperArmR[5] - 16]],
+  knees: N => [[N.lowerLegL[4] - 4, N.lowerLegL[5] - 2], [N.lowerLegR[4] + 4, N.lowerLegR[5] - 2]],
+  toes: N => [[N.footL[4] - 6, N.footL[5] + 6], [N.footR[4] + 6, N.footR[5] + 6]],
+  face: N => [pt(N.head, -42, -38), pt(N.head, 42, -38)],
+};
+
+// rebuild the teaching poses by where the hands must be (run once per rig)
+export function teach(rig) {
+  if (rig._taught) return rig;
+  const poses = rig.poses;
+  Object.assign(poses.hands_up.angles, { upperArmL: 170, lowerArmL: 4, upperArmR: -170, lowerArmR: -4 });
+  Object.assign(poses.high_five.angles, { upperArmR: -160, lowerArmR: -10 });
+  for (const name in TOUCH) {
+    const fn = TOUCH[name];
+    const p = poses[name] || copy(poses.idle);
+    let l, r;
+    const reachMax = (Math.abs(rig.byName.lowerArmL.offset[1]) + Math.abs(rig.byName.handL.offset[1])) * PROP.ARM_DOWN - 6;
+    const far = () => {
+      const { N: M } = fk(rig, applyProportions(rig, p)); [l, r] = fn(M);
+      return Math.max(Math.hypot(l[0] - M.upperArmL[4], l[1] - M.upperArmL[5]), Math.hypot(r[0] - M.upperArmR[4], r[1] - M.upperArmR[5]));
+    };
+    p.scale = p.scale || {};
+    let sy = (p.scale.torso && p.scale.torso[1]) || 1;
+    const bends = name === 'knees' || name === 'toes';                   // only reaching DOWN bends the body
+    let d = far();
+    while (bends && d > reachMax && sy > 0.35) {
+      sy -= 0.03; p.scale.torso = [(p.scale.torso && p.scale.torso[0]) || 1, sy]; p.angles.head = 8; d = far();
+    }
+    reach(rig, p, 'L', l[0], l[1]); reach(rig, p, 'R', r[0], r[1]);
+    p.drawOrder = 'armsFront';
+    poses[name] = p;
+  }
+  rig._taught = true;
+  return rig;
+}

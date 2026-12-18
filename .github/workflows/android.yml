@@ -1,0 +1,38 @@
+name: Android app
+
+# Builds a debug APK of the new game (web/ wrapped with Capacitor). Run it by hand: Actions -> Android app -> Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Prepare the web game and the Android project
+        working-directory: native
+        run: |
+          npm install
+          npm run copy
+          npm run models
+          npx cap add android
+          npx cap sync android
+          # camera permission (the game asks for the camera through the web view)
+          sed -i 's#<application#<uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.software.leanback" android:required="false" />\n    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          # landscape, like a TV
+          sed -i 's#android:name=".MainActivity"#android:name=".MainActivity" android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
+          grep -n "CAMERA\|sensorLandscape" android/app/src/main/AndroidManifest.xml
+      - name: Build the APK
+        working-directory: native/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - run: cp native/android/app/build/outputs/apk/debug/app-debug.apk BunnyDash-debug.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: BunnyDash-android, path: BunnyDash-debug.apk }

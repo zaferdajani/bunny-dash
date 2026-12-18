@@ -1,0 +1,15 @@
+{
+  "name": "bunny-dash-native",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Native iOS and Android shells for Bunny Dash: the web game from ../web bundled inside a Capacitor app, so it runs with no internet.",
+  "scripts": {
+    "copy": "node copy-web.mjs",
+    "models": "node fetch-models.mjs",
+    "sync": "npm run copy && npm run models && npx cap sync",
+    "android": "npm run sync && npx cap open android",
+    "ios": "npm run sync && npx cap open ios"
+  },
+  "dependencies": { "@capacitor/android": "^7.0.0", "@capacitor/core": "^7.0.0", "@capacitor/ios": "^7.0.0" },
+  "devDependencies": { "@capacitor/cli": "^7.0.0" }
+}

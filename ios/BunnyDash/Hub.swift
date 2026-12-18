@@ -6,7 +6,7 @@ import AVFoundation
 /// The game keeps running (camera, body tracking, sound) while it moves, so nothing restarts.
 final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     static let shared = Hub()
-    static let siteURL = URL(string: "https://zaferdajani.github.io/bunny-dash/index.html?app=ios")!
+    static let siteURL = URL(string: "https://zaferdajani.github.io/bunny-dash/web/index.html?app=ios")!   // the new game (web/)
     static let demoTV = ProcessInfo.processInfo.arguments.contains("-BDDemoTV")       // CI screenshots only
     static let demoTap = ProcessInfo.processInfo.arguments.contains("-BDDemoTap")
 
@@ -110,7 +110,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
 
     /// G-Guard / Google TV: the TV opens the game in its own web browser; this phone runs remote.html (camera + buttons).
     func openTVBrowserRemote() {
-        if let u = URL(string: "https://zaferdajani.github.io/bunny-dash/remote.html?app=ios") { webView.load(URLRequest(url: u)) }
+        if let u = URL(string: "https://zaferdajani.github.io/bunny-dash/web/index.html?app=ios") { webView.load(URLRequest(url: u)) }   // then: PHONE = CAMERA, TV = GAME, and type the TV's number
     }
     // MARK: remote control from the phone
     func tap(_ fx: CGFloat, _ fy: CGFloat, _ phase: String) {

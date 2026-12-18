@@ -1,0 +1,9 @@
+{
+  "appId": "com.zaferdajani.bunnydash",
+  "appName": "Bunny Dash",
+  "webDir": "www",
+  "backgroundColor": "#bfe6ff",
+  "server": { "androidScheme": "https", "iosScheme": "capacitor" },
+  "ios": { "contentInset": "never", "allowsLinkPreview": false, "scrollEnabled": false },
+  "android": { "allowMixedContent": false, "captureInput": false }
+}

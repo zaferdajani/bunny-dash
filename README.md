@@ -1,5 +1,7 @@
 # Bunny Dash
 
+> **New (Dec 2026): the phone + TV build with 12 games and 1–4 players is in [`web/`](web/README.md).** The files below are the first web prototype; `love/` is the laptop reference build.
+
 A gentle running game for young children that doubles as exercise. A cute bunny runs down a 3-lane road; the child **jumps**, **ducks** and **steps left/right** to get past logs, rainbow bars and giant mushrooms, while collecting stars, fruit and letters that spell words.
 
 - **Body mode**: the phone's front camera sees the child's moves (mirror the phone to a TV, stand it sideways by the TV facing the child, step back 2–3 m into the box). Body tracking runs in the browser; the camera picture stays on the device.

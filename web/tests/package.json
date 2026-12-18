@@ -1,0 +1,1 @@
+{ "name": "bunny-dash-tests", "private": true, "type": "module", "scripts": { "serve": "node serve.mjs", "test": "node unit.mjs && node play.mjs" }, "devDependencies": { "puppeteer-core": "^24.0.0" } }
