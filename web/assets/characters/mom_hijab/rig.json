@@ -24,7 +24,7 @@
    "default": "front",
    "variants": {
     "front": {
-     "png": "png/torso_front.png",
+     "png": "png/torso_front_sleeveless.png",
      "size": [
       178,
       131
