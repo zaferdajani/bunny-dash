@@ -7,7 +7,9 @@ const LOCAL = k => VENDOR + `models/pose_landmarker_${k}.task`;
 const REMOTE = k => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${k}/float16/1/pose_landmarker_${k}.task`;
 // Models inside the app come first, so tracking starts with no internet and no request to anyone ("full" is bundled).
 // only = true: this kind or nothing (used when stepping down to the lighter model on a slow phone).
-const MODEL_TRIES = (kind, only) => { const other = kind === 'lite' ? 'full' : 'lite'; return only ? [[kind, LOCAL(kind)], [kind, REMOTE(kind)]] : [[kind, LOCAL(kind)], [other, LOCAL(other)], [kind, REMOTE(kind)], [other, REMOTE(other)]]; };
+// The light model comes first even when it has to be downloaded: on a phone the full model can take longer than a frame,
+// and that makes the whole game stutter. The full model inside the app is the fallback when there is no internet.
+const MODEL_TRIES = (kind, only) => { const other = kind === 'lite' ? 'full' : 'lite'; return only ? [[kind, LOCAL(kind)], [kind, REMOTE(kind)]] : [[kind, LOCAL(kind)], [kind, REMOTE(kind)], [other, LOCAL(other)], [other, REMOTE(other)]]; };
 const RES = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
 
 export class Tracker {
@@ -92,7 +94,7 @@ export class Tracker {
     if (!this.on) return;
     const t0 = performance.now(), v = this.video;
     if (this.landmarker && v.readyState >= 2) {
-      if (this.n % 45 === 0) this.dark = this.light(v) < 70;                // look at the room's light every second and a half
+      if (this.n % 45 === 0) this.dark = this.light(v) < 55;                // look at the room's light every second and a half
       let res = null; try { res = this.landmarker.detectForVideo(this.dark ? this.boost(v) : v, t0); } catch (e) { /* one bad frame */ }
       const took = performance.now() - t0;
       if (++this.n > 10) { this.ms.push(took); if (this.ms.length > 60) this.ms.shift(); }
@@ -104,10 +106,13 @@ export class Tracker {
       // model switching: "full" sees small, far bodies better; fall back to "lite" if this phone is too slow for it
       if (!this.busy) {
         if (this.model.startsWith('lite') && !this.lastFull && t0 - this.startedAt > 6000 && !this.triedFull) { this.triedFull = true; this.swap('full'); }
-        else if (this.model.startsWith('full') && this.ms.length >= 40 && this.medianMs() > 80 && !this.noLite) this.swap('lite', true);
+        else if (this.model.startsWith('full') && this.ms.length >= 40 && this.medianMs() > 45 && !this.noLite) this.swap('lite', true);
       }
     }
-    this.timer = setTimeout(() => this.loop(), Math.max(5, 1000 / 30 - (performance.now() - t0)));
+    // Body tracking shares one thread with drawing and sound. It never takes more than half of it: after a slow look
+    // it waits at least as long as the look took, so the game stays smooth and tracking simply runs a little less often.
+    const took = performance.now() - t0;
+    this.timer = setTimeout(() => this.loop(), Math.max(10, 1000 / 30 - took, took));
   }
   swap(kind, only) { this.busy = true; this.loadModel(kind, only).catch(() => { if (only) this.noLite = true; }).finally(() => { this.busy = false; }); }
   // average brightness of a frame, 0-255 (from a tiny copy: cheap)
@@ -119,7 +124,7 @@ export class Tracker {
   // a dim room: hand the pose model a brightened copy of the frame (the Gym Form Coach lifts dark video the same way).
   // The copy lives only in memory for this one frame. Where the browser cannot brighten a canvas, the frame is used as it is.
   boost(src) {
-    try { const w = Math.min(960, src.videoWidth || src.width), h = Math.round(w * (src.videoHeight || src.height) / (src.videoWidth || src.width));
+    try { const w = Math.min(512, src.videoWidth || src.width), h = Math.round(w * (src.videoHeight || src.height) / (src.videoWidth || src.width));
       const c = this.bc || (this.bc = document.createElement('canvas')); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       const g = c.getContext('2d'); if (!('filter' in g)) return src; g.filter = 'brightness(1.9) contrast(0.92)'; g.drawImage(src, 0, 0, w, h); return c;
     } catch (e) { return src; }

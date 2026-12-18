@@ -8,7 +8,8 @@ let ctx = null, master, musicGain, voiceGain, sfxGain, analyser, levelBuf;
 const buffers = {}, loading = {};
 let manifest = { en: [], ar: [] };
 let music = { key: null, src: null, vol: 0.35 };
-let voice = { src: null, until: 0, queue: [], lastCue: -1e9, tts: false };
+let voice = { src: null, until: 0, queue: [], lastCue: -1e9, tts: false, ttsUntil: 0, gen: 0, timer: 0 };
+const SFX = ['boop', 'bump', 'chime', 'dash', 'duck', 'fruit', 'great', 'jump', 'letter', 'party', 'pop', 'star', 'tick'], lastSfx = {};
 export const audioState = { unlocked: false };
 
 export async function initAudio() {
@@ -27,6 +28,7 @@ export function unlock() {
     voiceGain.connect(analyser); analyser.connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume();
+  if (!audioState.unlocked) { preloadSfx(SFX); setTimeout(preloadAllVoice, 1200); }   // nothing should have to be fetched at the moment it is needed
   audioState.unlocked = true;
   if (window.speechSynthesis) try { speechSynthesis.getVoices(); } catch (e) { /* ignore */ }
 }
@@ -45,10 +47,13 @@ function playBuf(buf, dest, { vol = 1, loop = false, rate = 1, when = 0 } = {}) 
 }
 
 // ---------- sound effects ----------
+// A sound effect belongs to its moment. If it is not ready within a quarter of a second it is skipped, never played late;
+// and the same effect is not stacked on top of itself (four players popping at once make one pop, not a smear).
 export function sfx(name, vol = 1) {
   if (!ctx || !settings.sound) return;
-  const p = 'sfx/' + name + '.m4a';
-  if (buffers[p]) playBuf(buffers[p], sfxGain, { vol }); else load(p).then(b => b && playBuf(b, sfxGain, { vol }));
+  const p = 'sfx/' + name + '.m4a', t = performance.now();
+  if (t - (lastSfx[name] || 0) < 70) return; lastSfx[name] = t;
+  if (buffers[p]) playBuf(buffers[p], sfxGain, { vol }); else load(p).then(b => { if (b && performance.now() - t < 250) playBuf(b, sfxGain, { vol }); });
 }
 export function preloadSfx(names) { if (ctx) names.forEach(n => load('sfx/' + n + '.m4a')); }
 
@@ -69,11 +74,14 @@ export function pauseMusic(on) { music.paused = on; }
 export const musicKey = () => music.key;
 
 // ---------- voice ----------
-export function speaking() { return (voice.src && now() < voice.until) || voice.tts || voice.queue.length > 0; }
+// Is Bunny talking? The device voice sometimes never reports that it finished (iPhones do this), so it is also given a
+// latest end time; without it the game would wait, and the music would stay turned down, for ever.
+const ttsOn = () => { if (voice.tts && performance.now() > voice.ttsUntil) voice.tts = false; return voice.tts; };
+export function speaking() { return (voice.src && now() < voice.until) || ttsOn() || voice.queue.length > 0; }
 export function stopVoice() {
-  voice.queue = [];
-  if (voice.src) { try { voice.src.stop(); } catch (e) { /* ignore */ } voice.src = null; }
-  if (voice.tts && window.speechSynthesis) speechSynthesis.cancel();
+  voice.queue = []; voice.gen++; clearTimeout(voice.timer);              // gen: a clip still loading for an old line must not start later
+  if (voice.src) { try { voice.src.onended = null; voice.src.stop(); } catch (e) { /* ignore */ } voice.src = null; }
+  if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }   // always: the device keeps its own queue
   voice.tts = false; voice.until = 0;
 }
 function tts(text, l) {
@@ -84,7 +92,8 @@ function tts(text, l) {
     const vs = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith(l));
     const nice = vs.find(v => /samantha|karen|moira|tessa|female|maged|laila|zira|aria|jenny/i.test(v.name)) || vs.find(v => v.localService) || vs[0];
     if (nice) u.voice = nice;
-    voice.tts = true; u.onend = u.onerror = () => { voice.tts = false; };
+    const g = voice.gen; voice.tts = true; voice.ttsUntil = performance.now() + Math.max(1.6, text.length * 0.11) * 1000 + 600;
+    u.onend = u.onerror = () => { if (voice.gen === g) voice.tts = false; };
     speechSynthesis.speak(u);
   } catch (e) { voice.tts = false; }
   return Math.max(1.2, text.length * 0.075);
@@ -98,23 +107,42 @@ export function say(key, opts = {}) {
   const text = item.text ? item.text[l === 'ar' ? 1 : 0] : (SAY[item.key] ? SAY[item.key][l === 'ar' ? 1 : 0] : '');
   const est = Math.max(0.8, (text || '').length * 0.07);
   const clipLang = item.key && (manifest[l] || []).includes(item.key) ? l : null;
-  if (opts.queue && (speaking())) { voice.queue.push({ item, l }); return est; }
+  // waiting lines: at most three, and each remembers when it was asked for, so a line that became old is dropped
+  if (opts.queue && (speaking())) { if (voice.queue.length < 3) voice.queue.push({ item, l, at: performance.now() }); return est; }
   if (ctx && clipLang) {
     const p = `voice/${clipLang}/${item.key}.m4a`;
-    const start = b => { if (!b) { tts(text, l); return; } voice.src = playBuf(b, voiceGain); voice.until = now() + b.duration; voice.src.onended = () => { if (voice.src && now() >= voice.until - 0.05) voice.src = null; next(); }; };
+    const g = voice.gen, asked = performance.now();
+    const start = b => {
+      if (voice.gen !== g) return;                                         // another line took over while this one was loading
+      if (performance.now() - asked > 1200) { voice.until = 0; return next(); }   // too late to be about what is on screen now
+      if (!b) { tts(text, l); return; }
+      const src = playBuf(b, voiceGain); voice.src = src; voice.until = now() + b.duration;
+      src.onended = () => { if (voice.src === src) { voice.src = null; next(); } };
+    };
     if (buffers[p]) { start(buffers[p]); return buffers[p].duration; }
     voice.until = now() + est; load(p).then(start); return est;
   }
-  const d = tts(text, l); setTimeout(next, d * 1000 + 150); return d;
+  const d = tts(text, l); clearTimeout(voice.timer); voice.timer = setTimeout(next, d * 1000 + 150); return d;
 }
-function next() { if (voice.queue.length && !((voice.src && now() < voice.until) || voice.tts)) { const q = voice.queue.shift(); say(q.item, { lang: q.l, queue: false, keepQueue: true }); } }
+function next() {
+  if (!voice.queue.length || (voice.src && now() < voice.until) || ttsOn()) return;
+  let q = voice.queue.shift(); while (q && performance.now() - q.at > 5000) q = voice.queue.shift();   // skip lines that waited too long
+  if (!q) return;
+  const rest = voice.queue; say(q.item, { lang: q.l }); voice.queue = rest;   // say() clears the queue (it interrupts); put the rest back
+}
 export function sayQueue(keys) { keys.forEach((k, i) => say(k, { queue: i > 0 || speaking() })); }
 // runner cue: at most one every 0.9 s
 export function cue(key) { const t = performance.now(); if (t - voice.lastCue < 900) return; voice.lastCue = t; say(key); }
+// fetch every recorded line of the current language in the background, a few at a time, so none is late when it is needed
+function preloadAllVoice() {
+  if (!ctx) return; const l = lang.lang, keys = [...(manifest[l] || [])]; let i = 0;
+  const one = () => { if (i >= keys.length || lang.lang !== l) return; load(`voice/${l}/${keys[i++]}.m4a`).then(one); };
+  for (let k = 0; k < 3; k++) one();
+}
 export function preloadVoice(keys) { if (!ctx) return; for (const k of keys) if ((manifest[lang.lang] || []).includes(k)) load(`voice/${lang.lang}/${k}.m4a`); }
 // loudness of what is being said right now (0..1), for the characters' lip sync
 export function voiceLevel() {
-  if (voice.tts) return 0.08 + 0.06 * Math.abs(Math.sin(performance.now() / 90));
+  if (ttsOn()) return 0.08 + 0.06 * Math.abs(Math.sin(performance.now() / 90));
   if (!analyser || !(voice.src && now() < voice.until)) return 0;
   analyser.getFloatTimeDomainData(levelBuf);
   let s = 0; for (let i = 0; i < levelBuf.length; i++) s += levelBuf[i] * levelBuf[i];
@@ -127,7 +155,8 @@ export function updateAudio(dt) {
   const want = (!settings.music || music.paused) ? 0 : music.vol * (speaking() ? 0.3 : 1);
   musicGain.gain.value += (want - musicGain.gain.value) * Math.min(1, dt * 6);
   if (music.key && !music.src) { const b = buffers['music/' + music.key + '.m4a']; if (b) music.src = playBuf(b, musicGain, { loop: true }); else if (b === undefined) { const k = music.key, f = music.fallback; music.key = null; playMusic(k, music.vol, f); } }
-  if (!voice.src && !voice.tts && voice.queue.length) next();
+  if (voice.src && now() > voice.until + 0.3) voice.src = null;        // a clip whose end was never reported
+  if (!voice.src && !ttsOn() && voice.queue.length) next();
 }
 
 // ---------- tiny synth (sing-along tunes, ticks, soft chimes) ----------

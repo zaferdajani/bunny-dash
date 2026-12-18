@@ -1,6 +1,6 @@
 // Offline support: after the first visit the whole game (code, art, sound, the pose model if it is bundled)
 // works with no internet. Cache-first for assets, network-first for the page and scripts so updates arrive.
-const V = 'bd2-v7';
+const V = 'bd2-v8';
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(['./', 'index.html', 'css/app.css', 'js/main.js', 'manifest.webmanifest']).catch(() => {}))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

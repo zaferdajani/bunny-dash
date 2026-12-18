@@ -39,6 +39,7 @@ class App {
     this.players = new Players({ players: settings.players, sensitivity: settings.sens, flip: settings.flip });
     // each player's learned hop size is remembered between sessions
     for (let i = 0; i < 4; i++) { const h = settings.hop && settings.hop['p' + i]; if (h && h.thresh) { this.players.p[i].cls.hopThresh = h.thresh; this.players.p[i].cls.hopVel = h.vel; } }
+    this.showFps = /[?&]fps/.test(location.search);
     this.tracker = null; this.sim = null; this.link = new Link(); this.source = 'none';
     this.role = q.has('tv') ? 'screen' : 'solo';
     this.native = q.get('app') || (window.BDNative ? 'native' : null);
@@ -128,6 +129,9 @@ class App {
       while (this.simAcc >= 1 / 30 && n++ < 4) { this.simAcc -= 1 / 30; this.sim.step(1 / 30); }
     }
     A.updateAudio(dt);
+    // ?fps in the address shows how the phone is coping: frames per second, tracking time per look, and the model in use
+    if (this.showFps) { this.fpsAvg = (this.fpsAvg || 60) * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05; const tr = this.tracker;
+      this.stage.text(`${Math.round(this.fpsAvg)} fps` + (tr && tr.ms && tr.ms.length ? `  track ${Math.round(tr.medianMs())} ms  ${tr.model || ''}${tr.dark ? '  dark' : ''}` : ''), 640, 708, { size: 16, color: '#fff', sw: 4, ar: false }); }
     st.begin(dt);
     if (this.scene) { if (!this.overlay) this.scene.update(dt); this.scene.draw(st.g, dt); }
     if (this.overlay) { this.overlay.update(dt); this.overlay.draw(st.g, dt); }
@@ -168,7 +172,7 @@ async function boot() {
   window.__bdState = () => ({ scene: app.sceneName, buttons: app.stage.buttons.map(b => b.id), source: app.source, players: app.players.n });
   app.goto('start');
   let last = performance.now();
-  const tick = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; try { app.frame(dt); } catch (e) { console.error(e); app.lastError = String(e && e.stack || e); } if (!window.__bdManual) requestAnimationFrame(tick); };
+  const tick = now => { const dt = Math.min(0.1, (now - last) / 1000); /* up to 100 ms: on a slow frame the game keeps real time, or sound and picture drift apart */ last = now; try { app.frame(dt); } catch (e) { console.error(e); app.lastError = String(e && e.stack || e); } if (!window.__bdManual) requestAnimationFrame(tick); };
   // tests step the game by hand: window.__bdStep(seconds)
   window.__bdStep = (sec, step = 1 / 60) => { let n = Math.round(sec / step); while (n-- > 0) app.frame(step); return app.lastError || null; };
   requestAnimationFrame(tick);
