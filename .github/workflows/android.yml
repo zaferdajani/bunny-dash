@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -36,3 +36,11 @@ jobs:
       - run: cp native/android/app/build/outputs/apk/debug/app-debug.apk BunnyDash-debug.apk
       - uses: actions/upload-artifact@v4
         with: { name: BunnyDash-android, path: BunnyDash-debug.apk }
+      - name: Put the APK on a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-v2.0.${{ github.run_number }}"
+          gh release create "$TAG" BunnyDash-debug.apk --target "${{ github.sha }}" --latest=false \
+            --title "Bunny Dash Android app (build ${{ github.run_number }})" \
+            --notes "Debug build of the new game (web/ wrapped with Capacitor). Open the file on an Android phone, tablet or TV box and allow installing from this source. Not yet tested on a device."
