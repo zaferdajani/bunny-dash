@@ -28,7 +28,7 @@ export class Bubbles {
   // where a bubble is on screen: along a ray from the character's shoulder, a little inside its full reach
   pos(i, b) {
     const a = this.cast.anchor[i]; if (!a || !a.N) return null;
-    const sh = a.N[b.side < 0 ? 'upperArmL' : 'upperArmR'], th = b.ang * Math.PI / 180, L = ARM * armFactor(b.ang) * a.u * 0.9;
+    const sh = a.N[b.side < 0 ? 'upperArmL' : 'upperArmR'], th = b.ang * Math.PI / 180, L = ARM * armFactor(b.ang) * a.u * 1.08;   // just past the fingertips of a straight arm
     return [sh[4] + b.side * Math.sin(th) * L, sh[5] + Math.cos(th) * L];
   }
   radius(i) { const a = this.cast.anchor[i]; return a ? Math.max(34, a.h * 0.15) : 44; }
@@ -48,7 +48,7 @@ export class Bubbles {
     if (stage === 2) { q = this.qs[this.round % this.qs.length]; key = q.a[Math.floor(Math.random() * q.a.length)]; } else key = this.order[this.round % this.order.length];
     const noun = NOUNS.find(n => n[0] === key); this.target = { key, en: noun[1], ar: noun[2], q };
     const wrong = shuffle(NOUNS.filter(n => n[0] !== key && !(q && q.a.includes(n[0]))).map(n => n[0])).slice(0, 2);
-    for (let i = 0; i < P.n; i++) { this.bub[i] = []; const opts = shuffle([key, ...wrong]), angs = shuffle([[-1, 120], [1, 120], [Math.random() < 0.5 ? -1 : 1, 168]]); opts.forEach((k, j) => this.bub[i].push({ side: angs[j][0], ang: angs[j][1], t: 0, col: '#ffffff', fill: k, wob: 0, seed: j * 2, noun: k })); }
+    for (let i = 0; i < P.n; i++) { this.bub[i] = []; const opts = shuffle([key, ...wrong]), angs = shuffle([[-1, 100], [1, 100], [Math.random() < 0.5 ? -1 : 1, 152]]); opts.forEach((k, j) => this.bub[i].push({ side: angs[j][0], ang: angs[j][1], t: 0, col: '#ffffff', fill: k, wob: 0, seed: j * 2, noun: k })); }
     this.cast.bunnyShow('wave', 'r' + this.round);
     if (q) A.say(q.key); else A.sayQueue(['word_find', 'noun_' + key]);
   }
@@ -59,6 +59,8 @@ export class Bubbles {
   }
   reachPt(b) { const th = b.ang * Math.PI / 180; return [b.side * (0.42 + Math.sin(th) * 1.2), -1 + Math.cos(th) * 1.2]; }   // the same ray, in the player's own pose space
   hands(i) { const a = this.cast.anchor[i]; return a && a.N ? [a.handL, a.handR] : []; }
+  // the one bubble a hand is really on: the nearest touched one, so a neighbour never gets in the way of the bubble you mean
+  nearest(i, minT) { let best = null, bd = this.radius(i) + 26; for (const b of this.bub[i]) { const p = b.t > minT && this.pos(i, b); if (!p) continue; for (const h of this.hands(i)) { const d = Math.hypot(h[0] - p[0], h[1] - p[1]); if (d < bd) { bd = d; best = b; } } } return best ? [best] : []; }
   popped(i, b) { const p = this.pos(i, b), R = this.radius(i) + 26; if (!p) return false; for (const h of this.hands(i)) if (Math.hypot(h[0] - p[0], h[1] - p[1]) < R) return true; return false; }
   update(dt) {
     const app = this.app, P = app.players, st = app.stage; this.cast.update(dt);
@@ -85,7 +87,7 @@ export class Bubbles {
       let all = true, any = false; const key = this.target.key;
       if (!this.hinted && this.pt > 9) { this.hinted = true; if (this.target.q) A.sayQueue(['word_find', 'noun_' + key]); }
       for (let i = 0; i < P.n; i++) {
-        if (!this.done[i]) for (const b of this.bub[i]) if (b.t > 0.6 && this.popped(i, b)) {
+        if (!this.done[i]) for (const b of this.nearest(i, 0.6)) {
           if (b.noun === key) { const p = this.pos(i, b); this.done[i] = true; this.bub[i] = this.bub[i].filter(x => x === b); b.won = true; A.sfx('pop'); st.sparkle(p[0], p[1], 16, '#fff6a8'); praise(app, this.cast, i, { voice: false }); record('words', this.stage === 2 ? 'wh_question' : this.stage === 1 ? 'word_to_picture' : 'picture_match', true); }
           else if (b.wob <= 0) { b.wob = 1; b.tried = true; A.sfx('boop', 0.4); }
           break;

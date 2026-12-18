@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>arm and shoulder pose sheet</title>
+<body style="margin:0;background:#dff1ff"><canvas id="c"></canvas>
+<script type="module">
+// A contact sheet of arm positions for eyeballing the joints: open /tests/poses.html?kinds=bunny,me,mom
+import * as Cut from '../js/core/cutrig.js';
+import { Character, loadRig } from '../js/render/cutout.js';
+const q = new URLSearchParams(location.search), kinds = (q.get('kinds') || 'bunny,me,mom').split(',');
+// [label, upper arm lift (deg from hanging), elbow fold (+ = in towards the head, - = out), or a stored pose name]
+const SET = [['down', 0, 0], ['30', 30, 0], ['60', 60, 0], ['T 90', 90, 0], ['120', 120, 0], ['150', 150, 0], ['up 180', 178, 0],
+  ['goalpost', 90, 90], ['scarecrow', 90, -90], ['hips', 38, -100], ['flex', 85, 135], ['across', -70, 0], ['over-bend', 160, -70], ['low out', 10, -150],
+  'hands_on_head', 'shoulders', 'face', 'knees', 'toes', 'hands_up', 'wave_a', 'wave_b', 'clap_a', 'hug', 'idle'];
+const cw = 150, ch = 250, cols = Math.ceil(SET.length / 2), c = document.getElementById('c'), g = c.getContext('2d');
+c.width = cols * cw; c.height = kinds.length * 2 * ch;
+for (const [r, kind] of kinds.entries()) {
+  const rig = await loadRig(kind), ch1 = new Character(kind); ch1._init();
+  SET.forEach((s, i) => {
+    let p, label;
+    if (typeof s === 'string') { p = rig.poses[s]; label = s; if (!p) return; }
+    else { p = Cut.copy(rig.poses.idle); Object.assign(p.angles, { upperArmL: s[1], lowerArmL: s[2], upperArmR: -s[1], lowerArmR: -s[2] }); p.drawOrder = s[1] > 60 || s[1] < 0 ? 'armsFront' : 'default'; label = s[0]; }
+    ch1.pose = p;
+    const x = (i % cols) * cw + cw / 2, y = (r * 2 + Math.floor(i / cols)) * ch + ch - 18;
+    ch1.draw(g, x, y, 170);
+    g.fillStyle = '#234'; g.font = '13px sans-serif'; g.textAlign = 'center'; g.fillText(label, x, y + 14);
+  });
+}
+window.sheetReady = true;
+</script>

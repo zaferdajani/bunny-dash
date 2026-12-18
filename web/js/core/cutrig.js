@@ -20,11 +20,18 @@ const E = {
 };
 export const ease = (name, t) => (E[name] || E.linear)(clamp(t, 0, 1));
 
+// Arm angles are kept in the range the joint really travels, so a blend between two poses swings the arm down and round
+// the outside (the way a shoulder moves) and never the short way across the chest or through the head.
+// Left upper arm: 0 hanging, +90 out to the side, +180 overhead. Right is the mirror (negative).
+const ARMS = { upperArmL: 1, upperArmR: -1, lowerArmL: 0, lowerArmR: 0 };
+const wrap = a => { while (a > 180) a -= 360; while (a <= -180) a += 360; return a; };
+export function armAngle(part, a) { const sd = ARMS[part]; a = wrap(a || 0); if (sd && a * sd < -100) a += 360 * sd; return a; }
+
 // blend two poses; e = eased progress. Art choices (variants, hide, draw order, offsets) switch at e = 0.5.
 export function blend(a, b, e) {
   const o = { root: {}, angles: {}, scale: {} };
   for (const k of ['x', 'y', 'rot', 'sx', 'sy']) { const d = (k === 'sx' || k === 'sy') ? 1 : 0; o.root[k] = lerp(a.root[k] ?? d, b.root[k] ?? d, e); }
-  for (const k in a.angles) o.angles[k] = lerp(a.angles[k], b.angles[k] ?? a.angles[k], e);
+  for (const k in a.angles) o.angles[k] = k in ARMS ? lerp(armAngle(k, a.angles[k]), armAngle(k, b.angles[k] ?? a.angles[k]), e) : lerp(a.angles[k], b.angles[k] ?? a.angles[k], e);
   for (const k in b.angles) if (o.angles[k] === undefined) o.angles[k] = b.angles[k];
   const sc = (p, k) => (p.scale && p.scale[k]) || [1, 1];
   for (const k of new Set([...Object.keys(a.scale || {}), ...Object.keys(b.scale || {})])) { const s1 = sc(a, k), s2 = sc(b, k); o.scale[k] = [lerp(s1[0], s2[0], e), lerp(s1[1], s2[1], e)]; }
@@ -83,8 +90,6 @@ export function toJoints(rig, pose) {
 }
 
 const ang = (dx, dy) => deg(Math.atan2(-dx, dy));            // 0 = hanging straight down
-const wrap = a => { while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
-
 // live joints -> a pack pose (the player's body drives the character)
 export function fromJoints(rig, j, base, opt = {}) {
   const p = copy(base || rig.poses.idle), bu = bodyUnit(rig);
@@ -121,37 +126,58 @@ export function fromJoints(rig, j, base, opt = {}) {
   return p;
 }
 
-// ---------- real-body corrections (proportions.lua) ----------
-export const PROP = { ARM: 1.7, ARM_DOWN: 1.0, LEG: 1.15, SHOULDER_LIFT: 6,
-  LIMITS: { lowerArmL: [-162, 162], lowerArmR: [-162, 162], lowerLegL: [-150, 150], lowerLegR: [-150, 150] } };
-// the arm stretch follows how high the arm is: as drawn hanging (<= 40 deg), 1.7 from 120 deg up, smooth in between
-export function armFactor(a) { let t = clamp((Math.abs(a || 0) - 40) / 80, 0, 1); t = t * t * (3 - 2 * t); return PROP.ARM_DOWN + (PROP.ARM - PROP.ARM_DOWN) * t; }
+// ---------- real-body corrections: how shoulders, elbows and wrists really move ----------
+// Ranges are the usual clinical ones (degrees), read for a body seen from the front:
+//  shoulder  lifts sideways 0-180 in a real body. These characters have a head far wider than their shoulders, so the
+//            arm stops at 155 (a "V" beside the head) instead of passing through the skull; across the chest it stops at 45.
+//  shoulder girdle  after the first 30 degrees the shoulder blade turns 1 degree for every 2 of the arm, which lifts the
+//            shoulder point and brings it in towards the neck (SHOULDER_LIFT / SHOULDER_IN at full height).
+//  elbow     a hinge: 0 (straight) to 150 folded, never backwards. From the front a low or level arm can show the forearm on
+//            either side because the upper arm rolls (hands on hips, "scarecrow"); a raised arm folds towards the head only.
+//  wrist     45 either way in this view.
+// Bones keep their length. The one cartoon allowance is a mild lengthening (up to ARM) as the arm goes above the shoulder,
+// because a real arm reaches well past the top of a real head and these heads are two and a half times too big.
+export const PROP = { ARM: 1.38, ARM_DOWN: 1.0, LEG: 1.15, SHOULDER_LIFT: 10, SHOULDER_IN: 3.5, UP_MAX: 155, ACROSS_MAX: 45, ELBOW_MAX: 150, WRIST_MAX: 45,
+  LIMITS: { lowerLegL: [-150, 150], lowerLegR: [-150, 150] } };
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+// arm length follows how high the arm is: as drawn up to 75 degrees, ARM from 145 degrees up, smooth in between
+export function armFactor(a) { return PROP.ARM_DOWN + (PROP.ARM - PROP.ARM_DOWN) * smooth((Math.min(Math.abs(a || 0), PROP.UP_MAX) - 75) / 70); }
+// how far the forearm may show on the OUTER side of the upper arm, by how high the arm is lifted
+const outerFold = el => el <= 45 ? 110 : el <= 90 ? lerp(110, 95, (el - 45) / 45) : el <= 130 ? lerp(95, 0, (el - 90) / 40) : 0;
+// one arm's angles brought inside what the joints can do; returns [upper, lower] (same sign convention as the pose)
+export function armLimits(side, upper, lower) {
+  const sd = side === 'L' ? 1 : -1, up = clamp(armAngle('upperArm' + side, upper) * sd, -PROP.ACROSS_MAX, PROP.UP_MAX);   // + = lifted outwards
+  const fold = clamp(wrap(lower || 0) * sd * (up >= 0 ? 1 : -1), -outerFold(Math.abs(up)), PROP.ELBOW_MAX);                // + = folding in
+  return [up * sd, fold * sd * (up >= 0 ? 1 : -1)];
+}
 
-// scale, limits and shoulder lift; returns a NEW pose (the input is never changed)
+// lengths, joint ranges and the shoulder girdle; returns a NEW pose (the input is never changed)
 export function applyProportions(rig, pose) {
   const p = copy(pose);
-  for (const side of ['L', 'R']) {
-    const f = armFactor(pose.angles['upperArm' + side]);
-    for (const part of ['upperArm' + side, 'lowerArm' + side]) { const s = (pose.scale && pose.scale[part]) || [1, 1]; p.scale[part] = [s[0], s[1] * f]; }
-  }
   for (const part of ['upperLegL', 'lowerLegL', 'upperLegR', 'lowerLegR']) { const s = (pose.scale && pose.scale[part]) || [1, 1]; p.scale[part] = [s[0], s[1] * PROP.LEG]; }
   for (const part in PROP.LIMITS) if (p.angles[part] != null) p.angles[part] = clamp(p.angles[part], PROP.LIMITS[part][0], PROP.LIMITS[part][1]);
-  // an elbow folds one way only. Seen from the front, a low arm may show the forearm on either side (hands on hips),
-  // but once the arm is raised the forearm can only fold in towards the head, never out past straight.
   for (const side of ['L', 'R']) {
-    const up = wrap(p.angles['upperArm' + side] || 0), low = wrap(p.angles['lowerArm' + side] || 0), sg = up >= 0 ? 1 : -1, el = Math.abs(up);
-    const out = el <= 60 ? 150 : el <= 90 ? lerp(150, 100, (el - 60) / 30) : el <= 125 ? lerp(100, 0, (el - 90) / 35) : 0;
-    p.angles['lowerArm' + side] = sg * clamp(low * sg, -out, 160);
-    // a stretched arm gets a little thicker too, so it still reads as an arm and not as a wire
-    const f = armFactor(pose.angles['upperArm' + side]), wide = 1 + (f - 1) * 0.3;
-    for (const part of ['upperArm' + side, 'lowerArm' + side]) p.scale[part] = [p.scale[part][0] * wide, p.scale[part][1]];
-  }
-  for (const side of ['L', 'R']) {
-    const part = 'upperArm' + side;
-    const lift = clamp((Math.abs(p.angles[part] || 0) - 90) / 80, 0, 1) * PROP.SHOULDER_LIFT;
-    if (lift > 0 && rig.byName[part]) { const off = rig.byName[part].offset; p.offsets[part] = [off[0] + (side === 'L' ? -1 : 1) * lift * 0.3, off[1] - lift]; }
+    const up = 'upperArm' + side, low = 'lowerArm' + side, hand = 'hand' + side;
+    const [a, b] = armLimits(side, pose.angles[up], pose.angles[low]); p.angles[up] = a; p.angles[low] = b;
+    if (p.angles[hand] != null) p.angles[hand] = clamp(wrap(p.angles[hand]), -PROP.WRIST_MAX, PROP.WRIST_MAX);
+    // a longer arm is also a little thicker, so it keeps the build of an arm
+    const f = armFactor(a), wide = 1 + (f - 1) * 0.5;
+    for (const part of [up, low]) { const s = (pose.scale && pose.scale[part]) || [1, 1]; p.scale[part] = [s[0] * wide, s[1] * f]; }
+    const girdle = clamp((Math.abs(a) - 30) / 150, 0, 1);
+    if (girdle > 0 && rig.byName[up]) { const off = (pose.offsets && pose.offsets[up]) || rig.byName[up].offset; p.offsets[up] = [off[0] + (side === 'L' ? 1 : -1) * girdle * PROP.SHOULDER_IN, off[1] - girdle * PROP.SHOULDER_LIFT]; }
   }
   return p;
+}
+// which parts are drawn in which order: an upper arm lifted above the shoulder goes behind the head (it lies beside the
+// ear, not across the face), while its forearm and hand stay in front so a hand can still rest on the head
+export function drawList(rig, fixed, name) {
+  const list = rig.drawOrders[name || 'default'] || rig.drawOrders.default;
+  if (name !== 'armsFront') return list;
+  const behind = ['L', 'R'].filter(s => Math.abs(fixed.angles['upperArm' + s] || 0) > 112).map(s => 'upperArm' + s);
+  if (!behind.length) return list;
+  const out = list.filter(n => !behind.includes(n)), at = out.indexOf('head');
+  if (at < 0) return list;
+  out.splice(at, 0, ...behind); return out;
 }
 
 const rotOf = m => deg(Math.atan2(m[1], m[0]));
@@ -161,10 +187,10 @@ export function reach(rig, pose, side, tx, ty) {
   for (let it = 0; it < 8; it++) {
     const q = applyProportions(rig, pose), { N } = fk(rig, q);
     const up = 'upperArm' + side, low = 'lowerArm' + side;
-    const sx = N[up][4], sy = N[up][5], f = armFactor(pose.angles[up]);
+    const sx = N[up][4], sy = N[up][5], f = armFactor(q.angles[up]);
     const L1 = Math.abs(rig.byName[low].offset[1]) * f, L2 = Math.abs(rig.byName['hand' + side].offset[1]) * f;
     const dx = tx - sx, dy = ty - sy;
-    const d = clamp(Math.hypot(dx, dy), Math.abs(L1 - L2) + 0.5, L1 + L2 - 0.01);
+    const d = clamp(Math.hypot(dx, dy), Math.sqrt(L1 * L1 + L2 * L2 - 2 * L1 * L2 * Math.cos(rad(180 - PROP.ELBOW_MAX))), L1 + L2 - 0.01);
     const phi = Math.atan2(dy, dx);
     const a = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
     let best = null;
@@ -175,14 +201,14 @@ export function reach(rig, pose, side, tx, ty) {
     }
     const hx = sx + d * Math.cos(phi), hy = sy + d * Math.sin(phi);
     const wUp = ang(best.ex - sx, best.ey - sy), wLow = ang(hx - best.ex, hy - best.ey);
-    pose.angles[up] = wrap(wUp - rotOf(N.torso));
+    pose.angles[up] = armAngle(up, wUp - rotOf(N.torso));
     pose.angles[low] = wrap(wLow - wUp);
   }
   return pose;
 }
 
 const TOUCH = {
-  hands_on_head: N => [pt(N.head, -34, -78), pt(N.head, 34, -78)],
+  hands_on_head: N => [pt(N.head, -40, -54), pt(N.head, 40, -54)],     // palms on the sides of the head, elbows out: as high as arms this size fold
   shoulders: N => [[N.upperArmL[4] - 4, N.upperArmL[5] - 16], [N.upperArmR[4] + 4, N.upperArmR[5] - 16]],
   knees: N => [[N.lowerLegL[4] - 4, N.lowerLegL[5] - 2], [N.lowerLegR[4] + 4, N.lowerLegR[5] - 2]],
   toes: N => [[N.footL[4] - 6, N.footL[5] + 6], [N.footR[4] + 6, N.footR[5] + 6]],
@@ -193,8 +219,8 @@ const TOUCH = {
 export function teach(rig) {
   if (rig._taught) return rig;
   const poses = rig.poses;
-  Object.assign(poses.hands_up.angles, { upperArmL: 170, lowerArmL: 4, upperArmR: -170, lowerArmR: -4 });
-  Object.assign(poses.high_five.angles, { upperArmR: -160, lowerArmR: -10 });
+  Object.assign(poses.hands_up.angles, { upperArmL: 155, lowerArmL: 12, upperArmR: -155, lowerArmR: -12 });
+  Object.assign(poses.high_five.angles, { upperArmR: -150, lowerArmR: -14 });
   // the wave: arm up and out, forearm swinging between nearly straight and folded in towards the head
   if (poses.wave_a && poses.wave_b) { Object.assign(poses.wave_a.angles, { upperArmR: -128, lowerArmR: -52, handR: -8 }); Object.assign(poses.wave_b.angles, { upperArmR: -124, lowerArmR: -8, handR: 8 }); }
   for (const name in TOUCH) {

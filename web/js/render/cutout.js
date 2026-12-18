@@ -157,7 +157,7 @@ export class Character {
     }
     g.globalAlpha *= alpha;
     const k = r.pngScale || 2;
-    for (const n of (r.drawOrders[pose.drawOrder || 'default'] || r.drawOrders.default)) {
+    for (const n of Cut.drawList(r, fixed, pose.drawOrder)) {
       const p = r.byName[n];
       if (!p || hidden.has(n)) continue;
       const info = p.variants ? (p.variants[variants[n] || p.default] || p.variants[p.default]) : p;

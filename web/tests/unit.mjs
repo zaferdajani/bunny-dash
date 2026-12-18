@@ -82,15 +82,38 @@ ok('high five: raised hands meeting count; a T-pose touch at shoulder height doe
 });
 
 console.log('characters');
+ok('shoulders and elbows stay inside what real joints can do', () => {
+  for (let up = -180; up <= 180; up += 7) for (let low = -180; low <= 180; low += 9) for (const side of ['L', 'R']) {
+    const sd = side === 'L' ? 1 : -1, [a, b] = Cut.armLimits(side, up * sd, low * sd), lift = a * sd, fold = b * sd * (lift >= 0 ? 1 : -1);
+    assert(lift <= 155 && lift >= -45, `shoulder ${up} -> ${lift}`);
+    assert(fold <= 150, `elbow folds too far: ${fold}`);
+    if (lift > 130) assert(fold >= 0, `raised arm bent backwards: lift ${lift} fold ${fold}`);
+    assert(fold >= -110, `forearm too far out: ${fold}`);
+  }
+  // inside the range nothing is changed: T-pose, goalpost, hands on hips
+  for (const [u, l] of [[90, 0], [90, 90], [38, -100], [0, 0], [150, 20]]) { const [a, b] = Cut.armLimits('L', u, l); assert.equal(a, u); assert.equal(b, l); }
+  // a blend from "arm up" to "arm across the chest" goes down the outside, never through the head
+  const A = { root: {}, angles: { upperArmL: 170 }, scale: {} }, B = { root: {}, angles: { upperArmL: -30 }, scale: {} };
+  for (let e = 0; e <= 1; e += 0.1) { const v = Cut.blend(A, B, e).angles.upperArmL; assert(v <= 170.01 && v >= -30.01, 'blend left the range: ' + v); }
+  assert.equal(Cut.armAngle('upperArmL', -242), 118); assert.equal(Cut.armAngle('upperArmR', 242), -118);
+  // arms keep their drawn length up to shoulder height and never grow by more than PROP.ARM
+  assert.equal(Cut.armFactor(0), 1); assert.equal(Cut.armFactor(60), 1); assert(Cut.armFactor(90) < 1.06); assert(Cut.armFactor(180) <= Cut.PROP.ARM);
+});
 ok('every character loads, shares one skeleton, and its teaching poses reach their targets', () => {
   const dir = new URL('../assets/characters/', import.meta.url); const kinds = fs.readdirSync(dir).filter(k => fs.existsSync(new URL(k + '/rig.json', dir)));
   assert(kinds.length >= 22, 'characters: ' + kinds.length);
   for (const k of kinds) {
     const r = Cut.prepare(JSON.parse(fs.readFileSync(new URL(k + '/rig.json', dir)))); Cut.teach(r);
     for (const p of r.parts) for (const info of (p.variants ? Object.values(p.variants) : [p])) assert(fs.existsSync(new URL(k + '/' + info.png, dir)), k + ' ' + info.png);
-    // hands up: fingertips clearly above the top of the head
-    const { N } = Cut.fk(r, Cut.applyProportions(r, r.poses.hands_up)); const hand = Cut.pt(N.handL, 0, 20), head = Cut.pt(N.head, 0, -100);
-    assert(hand[1] < head[1] + 6, k + ': hands up must clear the head');
+    // hands up: a V beside the head, fingertips in its top third and outside it (bones stay close to their real length,
+    // so these big-headed characters no longer grow arms long enough to clear the head)
+    const fixed = Cut.applyProportions(r, r.poses.hands_up), { N } = Cut.fk(r, fixed); const hand = Cut.pt(N.handL, 0, 20), head = Cut.pt(N.head, 0, -62);
+    assert(hand[1] < head[1] && Math.abs(hand[0]) > 40, k + ': hands up must reach the top third of the head, beside it: ' + hand.map(Math.round));
+    assert(Math.hypot(N.lowerArmL[4] - N.upperArmL[4], N.lowerArmL[5] - N.upperArmL[5]) <= r.byName.lowerArmL.offset[1] * Cut.PROP.ARM + 0.01, k + ': arm bones stay within the allowed length');
+    // hands on head: both palms rest on the head itself (inside its width, above the chin), elbows pointing out
+    { const { N: M } = Cut.fk(r, Cut.applyProportions(r, r.poses.hands_on_head)), h = Cut.pt(M.handL, 0, 10), inf = r.byName.head.variants ? r.byName.head.variants.front : r.byName.head;
+      assert(Math.abs(h[0]) < inf.size[0] / (2 * (r.pngScale || 2)) && h[1] < M.head[5] - 30, k + ': hand on head ' + h.map(Math.round));
+      assert(M.lowerArmL[4] < M.upperArmL[4] - 10, k + ': elbow should point out'); }
     // round trip: authored pose -> joints -> pose keeps the arm angles
     const j = Cut.toJoints(r, r.poses.disco_a).j, back = Cut.fromJoints(r, j, r.poses.idle);
     assert(Math.abs(back.angles.upperArmL - r.poses.disco_a.angles.upperArmL) < 0.5, k + ' round trip');

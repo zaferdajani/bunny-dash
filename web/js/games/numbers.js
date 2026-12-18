@@ -45,7 +45,7 @@ export class Numbers extends Bubbles {
     this.kind = kind; this.phase = 'find'; this.target = { key: n, a, b, pic: PICS[this.round % PICS.length] };
     const near = shuffle([n - 2, n - 1, n + 1, n + 2].filter(x => x >= 1 && x <= this.max)).slice(0, 2);
     for (let i = 0; i < P.n; i++) {
-      const opts = shuffle([n, ...near]), angs = shuffle([[-1, 120], [1, 120], [Math.random() < 0.5 ? -1 : 1, 168]]);
+      const opts = shuffle([n, ...near]), angs = shuffle([[-1, 100], [1, 100], [Math.random() < 0.5 ? -1 : 1, 152]]);
       opts.forEach((k, j) => this.bub[i].push({ side: angs[j][0], ang: angs[j][1], t: 0, col: '#ffffff', label: digits(k), wob: 0, seed: j * 2, noun: k }));
     }
     this.cast.bunnyShow('wave', 'n' + this.round);
@@ -82,7 +82,7 @@ export class Numbers extends Bubbles {
       let all = true, any = false;
       if (!this.hinted && this.pt > 9) { this.hinted = true; A.sayQueue(['num_find', 'n' + n]); }
       for (let i = 0; i < P.n; i++) {
-        if (!this.done[i]) for (const b of this.bub[i]) if (b.t > 0.6 && this.popped(i, b)) {
+        if (!this.done[i]) for (const b of this.nearest(i, 0.6)) {
           if (b.noun === n) { const p = this.pos(i, b); this.done[i] = true; this.bub[i] = [b]; b.won = true; A.sfx('pop'); st.sparkle(p[0], p[1], 16, '#fff6a8'); praise(app, this.cast, i, { voice: false }); record('numbers', this.skill(), true); }
           else if (b.wob <= 0) { b.wob = 1; b.tried = true; A.sfx('boop', 0.4); }
           break;

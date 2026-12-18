@@ -86,6 +86,15 @@ The playthroughs include controls where the player only stands still (those must
 **Not covered by these tests** (needs a real device): the real pose model on a real camera, frame rate on the
 family's phone, the PeerJS link between two devices, AirPlay / Chromecast, and the native builds.
 
+## Arms and shoulders
+
+`js/core/cutrig.js` holds the joint rules, applied to every character whether a stored pose or a live player drives it:
+shoulder lift 0–155° (a "V" beside the head, because these heads are wider than the shoulders) and 45° across the chest;
+the shoulder point rises and moves in as the arm lifts (shoulder-blade rhythm, 1° for every 2° after the first 30°);
+the elbow is a hinge, 0–150°, never backwards; wrists ±45°; blends swing the arm round the outside, not through the body.
+Arms keep their drawn length up to shoulder height and lengthen by at most 38% overhead (it was 70%).
+`tests/poses.html` draws a contact sheet of arm positions for any character: `/tests/poses.html?kinds=bunny,me,mom`.
+
 ## Voices and music
 
 - English: Bunny's voice is Kokoro-82M `af_heart` (Apache-2.0), speed 0.95, +3.5 semitones: the same voice as
