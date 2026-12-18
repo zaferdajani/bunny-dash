@@ -4,7 +4,7 @@
 //   sensor  - the phone: camera + remote for a TV running "screen"     (chosen on the start page)
 import { Stage, W, H, preload } from './render/stage.js';
 import { Players } from './engine/players.js';
-import { Tracker, packFrame, unpackFrame } from './engine/tracker.js';
+import { Tracker, NativeTracker, packFrame, unpackFrame } from './engine/tracker.js';
 import { Sim } from './engine/sim.js';
 import { Link, newCode } from './engine/link.js';
 import { settings, save, addTime, saveProgress, record } from './core/settings.js';
@@ -57,7 +57,7 @@ class App {
 
   async startCamera() {
     if (this.tracker && this.tracker.on) return true;
-    this.tracker = this.tracker || new Tracker(this.video);
+    this.tracker = this.tracker || ((window.BDNative && window.BDNative.camera) ? new NativeTracker() : new Tracker(this.video));   // inside the app: the phone's own camera and tracking
     this.tracker.maxPeople = 4;
     if (!this.trackerHooked) { this.trackerHooked = true; this.tracker.onFrame(f => this.onFrame(f, 'tracker')); }
     await this.tracker.start(settings.cam);

@@ -211,6 +211,11 @@ final class PhoneViewController: UIViewController {
         else if d.contains("ff6b6b") || d.contains("255,107,107") { camLabel.text = "🔴  I can't see Minu. Point the camera at him." }
         else { camLabel.text = "📷  Camera is on." }
     }
+    /// the phone's own camera picture with the body dots (0 nobody, 1 partly seen, 2 whole body)
+    func showCameraNative(_ img: UIImage, state: Int) {
+        camPic.image = img
+        camLabel.text = state == 2 ? "✅  I can see Minu." : state == 1 ? "🟡  Step back so I can see all of him, head to feet." : "🔴  I can't see Minu. Point the camera at him."
+    }
     func pageChanged(_ page: String) {
         if !Hub.shared.isOnTV && page == "game" { showTip(seconds: 15) }
         pageLabel.text = page == "warmup" ? "Now: Copy the Bunny warm-up" : page == "game" ? "Now: Bunny Dash" : "" }

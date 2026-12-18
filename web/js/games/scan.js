@@ -18,8 +18,10 @@ export function drawView(app, x, y, w, h, o = {}) {
   const vx = x + (w - vw) / 2, vy = y + (h - vh) / 2;
   g.save(); st.rrect(vx, vy, vw, vh, 24); g.clip();
   g.fillStyle = '#26304a'; g.fillRect(vx, vy, vw, vh);
-  const showPic = settings.skel && app.source === 'tracker' && !app.onTV && v && v.readyState >= 2 && o.picture !== false;
-  if (showPic) { g.save(); g.translate(vx + vw, vy); g.scale(-1, 1); g.drawImage(v, 0, 0, vw, vh); g.restore(); g.fillStyle = 'rgba(20,20,50,0.18)'; g.fillRect(vx, vy, vw, vh); }
+  const wantPic = settings.skel && app.source === 'tracker' && !app.onTV && o.picture !== false;
+  const pic = !wantPic ? null : (app.tracker && app.tracker.native) ? app.tracker.picture() : (v && v.readyState >= 2 ? v : null);
+  const showPic = !!pic;
+  if (showPic) { g.save(); g.translate(vx + vw, vy); g.scale(-1, 1); g.drawImage(pic, 0, 0, vw, vh); g.restore(); g.fillStyle = 'rgba(20,20,50,0.18)'; g.fillRect(vx, vy, vw, vh); }
   const P = app.players;
   const people = (fr && performance.now() - P.lastFrameAt < 800) ? fr.people : [];
   people.forEach(lm => {

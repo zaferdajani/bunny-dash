@@ -88,7 +88,7 @@
   }
   window.__bdSetTV = function(on){
     tvOn = !!on; document.documentElement.classList.toggle('bd-tv', tvOn);
-    clearInterval(camTimer); camTimer = tvOn ? setInterval(camTick, 180) : null;
+    clearInterval(camTimer); camTimer = (tvOn && !(window.BDNative && window.BDNative.camera)) ? setInterval(camTick, 180) : null;   // in the app the phone's own camera draws that picture
     return tvOn;
   };
   post({t:'page', page:page(), url:location.href});

@@ -2,11 +2,47 @@ import UIKit
 import WebKit
 import AVFoundation
 
-/// Owns the one game web view and moves it between the phone and the TV.
-/// The game keeps running (camera, body tracking, sound) while it moves, so nothing restarts.
+/// Serves the game that is packed inside the app (the "webroot" folder), so it runs with no internet and no website.
+final class BundleServer: NSObject, WKURLSchemeHandler {
+    static let scheme = "bunnydash"
+    static let root: URL? = Bundle.main.resourceURL?.appendingPathComponent("webroot", isDirectory: true).standardizedFileURL
+    static var hasGame: Bool {
+        guard let r = root else { return false }
+        return FileManager.default.fileExists(atPath: r.appendingPathComponent("index.html").path)
+    }
+    private static let types: [String: String] = [
+        "html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "mjs": "text/javascript; charset=utf-8",
+        "css": "text/css; charset=utf-8", "json": "application/json; charset=utf-8", "webmanifest": "application/manifest+json",
+        "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "svg": "image/svg+xml", "gif": "image/gif",
+        "m4a": "audio/mp4", "mp3": "audio/mpeg", "ogg": "audio/ogg", "wav": "audio/wav", "mp4": "video/mp4",
+        "ttf": "font/ttf", "otf": "font/otf", "woff": "font/woff", "woff2": "font/woff2", "wasm": "application/wasm", "txt": "text/plain; charset=utf-8",
+    ]
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url, let root = BundleServer.root else { task.didFailWithError(URLError(.badURL)); return }
+        var path = url.path
+        if path.isEmpty || path == "/" { path = "/index.html" }
+        let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
+        guard file.path.hasPrefix(root.path), let data = try? Data(contentsOf: file, options: .mappedIfSafe),
+              let ok = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
+                "Content-Type": BundleServer.types[file.pathExtension.lowercased()] ?? "application/octet-stream",
+                "Content-Length": "\(data.count)", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"]) else {
+            if let no = HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/plain"]) {
+                task.didReceive(no); task.didReceive(Data("not found".utf8)); task.didFinish()
+            } else { task.didFailWithError(URLError(.fileDoesNotExist)) }
+            return
+        }
+        task.didReceive(ok); task.didReceive(data); task.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) { }
+}
+
+/// Owns the one game view and moves it between the phone and the TV.
+/// The game keeps running (body tracking, sound) while it moves, so nothing restarts.
+/// The game itself is inside the app; the camera and the body tracking are the phone's own (PoseCamera).
 final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     static let shared = Hub()
-    static let siteURL = URL(string: "https://zaferdajani.github.io/bunny-dash/web/index.html?app=ios")!   // the new game (web/)
+    static let webURL = URL(string: "https://zaferdajani.github.io/bunny-dash/web/index.html?app=ios")!   // only used if the packed game is missing
+    static let siteURL = BundleServer.hasGame ? URL(string: BundleServer.scheme + "://app/index.html?app=ios")! : Hub.webURL
     static let demoTV = ProcessInfo.processInfo.arguments.contains("-BDDemoTV")       // CI screenshots only
     static let demoTap = ProcessInfo.processInfo.arguments.contains("-BDDemoTap")
 
@@ -24,7 +60,10 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         cfg.allowsAirPlayForMediaPlayback = true
         cfg.allowsPictureInPictureMediaPlayback = false
         cfg.websiteDataStore = .default()
+        cfg.setURLSchemeHandler(BundleServer(), forURLScheme: BundleServer.scheme)
         let ucc = WKUserContentController()
+        // tells the game, before it starts, that the phone's own camera and body tracking are there
+        ucc.addUserScript(WKUserScript(source: "window.BDNative={camera:true,platform:'ios'};", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let url = Bundle.main.url(forResource: "Inject", withExtension: "js"), let js = try? String(contentsOf: url) {
             ucc.addUserScript(WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         }
@@ -41,6 +80,23 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsBackForwardNavigationGestures = false
         if #available(iOS 16.4, *) { webView.isInspectable = true }
+
+        PoseCamera.shared.onPose = { [weak self] json in DispatchQueue.main.async { self?.sendPose(json) } }
+        PoseCamera.shared.onPicture = { [weak self] panel, state, jpeg in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let img = panel { self.phone?.showCameraNative(img, state: state) }
+                if let j = jpeg { self.webView.evaluateJavaScript("window.__bdPreview&&window.__bdPreview('\(j)')", completionHandler: nil) }
+            }
+        }
+    }
+
+    // body points go to the game as numbers; if the game is still busy with the last ones, this look is skipped
+    private var posePending = false
+    private func sendPose(_ json: String) {
+        guard !posePending else { return }
+        posePending = true
+        webView.evaluateJavaScript("window.__bdPose&&window.__bdPose(\(json))") { [weak self] _, _ in self?.posePending = false }
     }
 
     func start() {
@@ -51,7 +107,10 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
             DispatchQueue.main.async { self.load() }
         }
     }
-    func load() { webView.load(URLRequest(url: Hub.siteURL, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 25)) }
+    func load() {
+        PoseCamera.shared.stop(); posePending = false
+        webView.load(URLRequest(url: Hub.siteURL, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 25))
+    }
 
     // MARK: TV
     func attachTV(scene: UIWindowScene) -> UIWindow {
@@ -89,6 +148,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     }
     func applyMode() {
         let on = isOnTV
+        PoseCamera.shared.panelWanted = on
         webView.evaluateJavaScript("window.__bdSetTV && window.__bdSetTV(\(on ? "true" : "false"))", completionHandler: nil)
         snapTimer?.invalidate(); snapTimer = nil
         if on {
@@ -110,7 +170,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
 
     /// G-Guard / Google TV: the TV opens the game in its own web browser; this phone runs remote.html (camera + buttons).
     func openTVBrowserRemote() {
-        if let u = URL(string: "https://zaferdajani.github.io/bunny-dash/web/index.html?app=ios") { webView.load(URLRequest(url: u)) }   // then: PHONE = CAMERA, TV = GAME, and type the TV's number
+        load()   // back to the start page; then: PHONE = CAMERA, TV = GAME, and type the TV's number
     }
     // MARK: remote control from the phone
     func tap(_ fx: CGFloat, _ fy: CGFloat, _ phase: String) {
@@ -129,6 +189,17 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
                let data = Data(base64Encoded: String(s[s.index(after: comma)...])), let img = UIImage(data: data) {
                 phone?.showCamera(img, live: (m["live"] as? Bool) ?? false, dot: (m["dot"] as? String) ?? "")
             }
+        case "camStart":
+            PoseCamera.shared.maxPeople = (m["max"] as? Int) ?? 4
+            PoseCamera.shared.start(want: (m["want"] as? String) ?? "wide") { [weak self] ok, info in
+                let d = (try? JSONSerialization.data(withJSONObject: info)) ?? Data("{}".utf8)
+                let js = String(data: d, encoding: .utf8) ?? "{}"
+                self?.webView.evaluateJavaScript("window.__bdCamReady&&window.__bdCamReady(\(ok ? "true" : "false"),\(js))", completionHandler: nil)
+            }
+        case "camStop":
+            PoseCamera.shared.stop()
+        case "camPreview":
+            PoseCamera.shared.pagePreviewUntil = CACurrentMediaTime() + 1.2
         case "page":
             applyMode()
             phone?.pageChanged((m["page"] as? String) ?? "")

@@ -2,8 +2,8 @@ name: iPhone app
 
 on:
   push:
-    branches: [main]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    branches: [main, native-ios]
+    paths: ['ios/**', 'web/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 permissions:
@@ -19,6 +19,7 @@ jobs:
       - name: Make the Xcode project
         working-directory: ios
         run: |
+          ./prepare-web.sh
           brew install xcodegen
           xcodegen generate
           xcodebuild -version
@@ -78,6 +79,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="ios-v1.0.${{ github.run_number }}"
+          TAG="ios-v2.0.${{ github.run_number }}"
+          if [ "${{ github.ref_name }}" = "main" ]; then KIND="--latest"; else KIND="--prerelease"; fi
           gh release create "$TAG" ios/out/BunnyDash.ipa --target "${{ github.sha }}" \
-            --title "Bunny Dash iPhone app (build ${{ github.run_number }})" --notes-file ios/RELEASE_NOTES.md --latest
+            --title "Bunny Dash iPhone app, native (build ${{ github.run_number }})" --notes-file ios/RELEASE_NOTES.md $KIND

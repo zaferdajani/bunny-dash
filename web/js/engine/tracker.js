@@ -131,6 +131,46 @@ export class Tracker {
   }
 }
 
+// Inside the iPhone / Android app the camera and the body tracking are the phone's own (outside this page): the app
+// opens the camera, finds the body points and hands them over as numbers. Same frames, same 33-point layout as above.
+// The camera picture stays inside the app on the device; the page only gets a small preview for the grown-up's aiming view.
+export class NativeTracker {
+  constructor() {
+    this.native = true; this.on = false; this.maxPeople = 4; this.model = 'native'; this.dark = false; this.preview = null; this.pvT = 0;
+    this.cam = { label: '', w: 0, h: 0, zoom: null, zoomMin: null, how: '', facing: '' };
+    this.ms = []; this.listeners = []; this.fpsT = []; this.error = null;
+  }
+  onFrame(fn) { this.listeners.push(fn); }
+  fps() { const t = performance.now(); this.fpsT = this.fpsT.filter(x => t - x < 1000); return this.fpsT.length; }
+  medianMs() { if (!this.ms.length) return 0; const s = [...this.ms].sort((a, b) => a - b); return s[s.length >> 1]; }
+  post(m) { try { window.webkit.messageHandlers.bd.postMessage(m); return true; } catch (e) { try { window.BDAndroid.post(JSON.stringify(m)); return true; } catch (e2) { return false; } } }
+  openCamera(want = 'wide') {
+    return new Promise((res, rej) => {
+      const to = setTimeout(() => rej(new Error('camera timeout')), 20000);
+      window.__bdCamReady = (ok, info) => { clearTimeout(to); if (ok) { Object.assign(this.cam, info || {}); if (info && info.model) this.model = info.model; res(); } else rej(new Error((info && info.error) || 'camera failed')); };
+      window.__bdPose = m => this.pose(m);
+      window.__bdPreview = src => { const im = new Image(); im.onload = () => { this.preview = im; }; im.src = src; };
+      if (!this.post({ t: 'camStart', want, max: this.maxPeople })) { clearTimeout(to); rej(new Error('no native camera')); }
+    });
+  }
+  async start(want = 'wide') {
+    this.error = null;
+    try { await this.openCamera(want); } catch (e) { this.error = e; this.stop(); throw e; }
+    this.on = true;
+  }
+  stop() { this.on = false; this.preview = null; this.post({ t: 'camStop' }); }
+  pose(m) {
+    if (!this.on) return;
+    const t = performance.now(), f = unpackFrame(m);
+    f.ts = t; f.w = this.cam.w; f.h = this.cam.h; f.model = this.model; if (m.d != null) this.dark = !!m.d;
+    this.ms.push(m.ms || 0); if (this.ms.length > 60) this.ms.shift();
+    this.fpsT.push(t);
+    for (const fn of this.listeners) fn(f);
+  }
+  // the scan screen asks for the small aiming picture only while it is showing it
+  picture() { const t = performance.now(); if (t - this.pvT > 400) { this.pvT = t; this.post({ t: 'camPreview' }); } return this.preview; }
+}
+
 export function fullBody(lm) {
   const v = i => (lm[i] ? (lm[i].v ?? 1) : 0);
   return v(11) > 0.35 && v(12) > 0.35 && v(23) > 0.35 && v(24) > 0.35 && (v(27) > 0.3 || v(28) > 0.3) && (v(0) > 0.3 || v(7) > 0.3 || v(8) > 0.3);
