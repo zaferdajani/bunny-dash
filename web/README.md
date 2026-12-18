@@ -5,7 +5,7 @@ Body-controlled games for children on a phone and a TV, with no console. **The p
 One code base runs in a phone browser, as an installable web app, and inside the native iOS / Android shells.
 
 This build is a port of the LÖVE reference game in `../love` (same rules, numbers, characters and voices),
-extended to 1–4 players and twelve games, so it finally runs on the phone itself.
+extended to 1–4 players and thirteen games, so it finally runs on the phone itself.
 
 ## Play it
 
@@ -36,6 +36,7 @@ Put the body-tracking model inside the build so it works offline (otherwise it i
 | Bunny Says | 1–4 | following a spoken + written direction with the picture prompt faded (Bunny shows only if needed) |
 | Bubble Pop | 1–4 | reaching high / wide / low, cause and effect (youngest players) |
 | Word Catch | 1–4 | reading for meaning: picture+word → word alone → "what" question → answer modelled as a sentence |
+| Number Hop | 1–4 | numbers in the body: jump or lift arms N times while Bunny counts; then pop the right number bubble (numeral match → how many → what comes next → adding) |
 | Head, Shoulders, Knees & Toes | 1–4 | body parts, rhythm, speeding up |
 | My Feelings Song | 1–4 | feeling words tied to one action each, in the first person ("I feel happy!") |
 | Dance Party / Dance Battle | 1–4 | holding a shape; pose matching |
@@ -65,7 +66,7 @@ break reminder, characters per player, and **today's progress per skill** (tries
                  i18n (all text + every spoken line), settings (+ progress), audio
     js/engine/   tracker (camera + MediaPipe), players (1-4 slots), sim (simulated people), autopilot, link (TV)
     js/render/   stage (canvas, buttons, particles), cutout (the 22 characters)
-    js/games/    start, hub, scan, parent, sensor (phone remote) and the twelve games
+    js/games/    start, hub, scan, parent, sensor (phone remote) and the thirteen games
     assets/      characters (22 rigs), bg, props (cut from the Higgsfield sheets by tools/cut_sheets.py), audio, fonts
     vendor/      MediaPipe Tasks Vision (Apache-2.0), PeerJS (MIT)
     tools/       cut_sheets.py, make_voice.py (Bunny's voice), dump_lines.mjs, manifest.py
@@ -88,8 +89,8 @@ family's phone, the PeerJS link between two devices, AirPlay / Chromecast, and t
 ## Voices and music
 
 - English: Bunny's voice is Kokoro-82M `af_heart` (Apache-2.0), speed 0.95, +3.5 semitones: the same voice as
-  the first game. All 185 English lines are recorded (`tools/make_voice.py`).
-- Arabic: 64 lines are recorded (Piper `ar_JO-kareem`, **family use only**, its training data has no licence).
-  The ~90 new Arabic lines are read by the device's own offline Arabic voice until a voice is chosen and recorded.
-- Music and sound effects: CC0 (see `../love/assets/art/CREDITS.md`). The sing-along tunes are synthesised.
+  the first game. All 193 English lines are recorded (`tools/make_voice.py`).
+- Arabic: no recorded clips are bundled. The earlier Piper `ar_JO-kareem` clips were removed (unlicensed training
+  data). Every Arabic line is read by the device's own offline Arabic voice until a licensed voice is recorded.
+- Music and sound effects: CC0. Every asset and its licence is listed in `CREDITS.md`. The sing-along tunes are synthesised.
 - Optional theme song: drop `assets/audio/music/theme.m4a` in and the start page uses it.

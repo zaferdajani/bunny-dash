@@ -136,6 +136,16 @@ export function applyProportions(rig, pose) {
   }
   for (const part of ['upperLegL', 'lowerLegL', 'upperLegR', 'lowerLegR']) { const s = (pose.scale && pose.scale[part]) || [1, 1]; p.scale[part] = [s[0], s[1] * PROP.LEG]; }
   for (const part in PROP.LIMITS) if (p.angles[part] != null) p.angles[part] = clamp(p.angles[part], PROP.LIMITS[part][0], PROP.LIMITS[part][1]);
+  // an elbow folds one way only. Seen from the front, a low arm may show the forearm on either side (hands on hips),
+  // but once the arm is raised the forearm can only fold in towards the head, never out past straight.
+  for (const side of ['L', 'R']) {
+    const up = wrap(p.angles['upperArm' + side] || 0), low = wrap(p.angles['lowerArm' + side] || 0), sg = up >= 0 ? 1 : -1, el = Math.abs(up);
+    const out = el <= 60 ? 150 : el <= 90 ? lerp(150, 100, (el - 60) / 30) : el <= 125 ? lerp(100, 0, (el - 90) / 35) : 0;
+    p.angles['lowerArm' + side] = sg * clamp(low * sg, -out, 160);
+    // a stretched arm gets a little thicker too, so it still reads as an arm and not as a wire
+    const f = armFactor(pose.angles['upperArm' + side]), wide = 1 + (f - 1) * 0.3;
+    for (const part of ['upperArm' + side, 'lowerArm' + side]) p.scale[part] = [p.scale[part][0] * wide, p.scale[part][1]];
+  }
   for (const side of ['L', 'R']) {
     const part = 'upperArm' + side;
     const lift = clamp((Math.abs(p.angles[part] || 0) - 90) / 80, 0, 1) * PROP.SHOULDER_LIFT;
@@ -185,6 +195,8 @@ export function teach(rig) {
   const poses = rig.poses;
   Object.assign(poses.hands_up.angles, { upperArmL: 170, lowerArmL: 4, upperArmR: -170, lowerArmR: -4 });
   Object.assign(poses.high_five.angles, { upperArmR: -160, lowerArmR: -10 });
+  // the wave: arm up and out, forearm swinging between nearly straight and folded in towards the head
+  if (poses.wave_a && poses.wave_b) { Object.assign(poses.wave_a.angles, { upperArmR: -128, lowerArmR: -52, handR: -8 }); Object.assign(poses.wave_b.angles, { upperArmR: -124, lowerArmR: -8, handR: 8 }); }
   for (const name in TOUCH) {
     const fn = TOUCH[name];
     const p = poses[name] || copy(poses.idle);

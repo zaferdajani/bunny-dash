@@ -8,6 +8,7 @@ const URL0 = process.env.BD_URL || 'http://localhost:8123/index.html?nosw';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null; if (shots) fs.mkdirSync(shots, { recursive: true });
 let passed = 0; const fails = [];
 async function game(name, { id = name, players = 1, auto = true, max = 200, lang = 'en', check, each, prep, shotAt }) {
+  if (process.env.ONLY && !name.startsWith(process.env.ONLY)) return;   // ONLY=numbers node tests/play.mjs
   const B = await open(URL0 + '&lang=' + lang);
   try {
     await B.step(0.3); await B.press('start'); await B.step(0.3);
@@ -49,12 +50,16 @@ await game('party-mirror', { id: 'party', players: 3, max: 70, shotAt: 12, prep:
 await game('bubbles-2', { id: 'bubbles', players: 2, max: 100, shotAt: 6, check: r => all(r, 10) });
 await game('words-2', { id: 'words', players: 2, max: 200, shotAt: 8, check: r => all(r, 5) });
 await game('words-ar', { id: 'words', lang: 'ar', max: 200, shotAt: 8, check: r => all(r, 5) });
+await game('numbers-1', { id: 'numbers', max: 240, shotAt: 9, check: r => all(r, 6) });
+await game('numbers-3', { id: 'numbers', players: 3, max: 260, shotAt: 30, check: r => all(r, 6) });
+await game('numbers-ar', { id: 'numbers', lang: 'ar', players: 2, max: 260, shotAt: 22, check: r => all(r, 6) });
 await game('calm-1', { id: 'calm', max: 120, shotAt: 30, check: r => { assert(r.ended); assert(r.stars[0] >= 4); } });
 
 console.log('controls: a player who only stands there (tests must be able to fail)');
 await game('copy-standing', { id: 'copy', auto: false, max: 400, check: r => { assert(r.ended, 'never stuck: after kind tries the game moves on'); assert(r.stars[0] <= 1, 'standing earns nothing except "hands down": ' + r.stars); } });
 await game('dance-standing', { id: 'dance', auto: false, max: 90, check: r => { assert(r.ended); assert.equal(r.stars[0], 0); } });
 await game('hskt-standing', { id: 'hskt', auto: false, max: 140, check: r => { assert(r.ended); assert.equal(r.stars[0], 0); } });
+await game('numbers-standing', { id: 'numbers', auto: false, max: 400, check: r => { assert(r.ended, 'never stuck'); assert.equal(r.stars[0], 0); } });
 await game('run-standing', { id: 'run', auto: false, max: 200, check: r => { assert(r.ended, 'the run always reaches the finish line: no game over'); assert(r.dbg.bumps >= 5, 'a standing runner bumps: ' + r.dbg.bumps); } });
 
 console.log('leaving and coming back');

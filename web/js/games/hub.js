@@ -1,4 +1,4 @@
-// The hub: twelve games as big picture tiles, who is playing (1-4, each with their own character), scan, grown-ups.
+// The hub: thirteen games as big picture tiles, who is playing (1-4, each with their own character), scan, grown-ups.
 import { W, H, COL, PCOL, prop } from '../render/stage.js';
 import { Character, KINDS, KIND_NAMES, loadRig } from '../render/cutout.js';
 import { t, pick } from '../core/i18n.js';
@@ -11,6 +11,7 @@ export const GAMES = [
   { id: 'says', color: '#7a5cff', icon: 'bubble_speech', cat: ['learn'], min: 1 },
   { id: 'bubbles', color: '#59a8f0', icon: 'balloon', cat: ['little', 'move'], min: 1 },
   { id: 'words', color: '#ff8a00', icon: 'apple', cat: ['learn'], min: 1 },
+  { id: 'numbers', color: '#2fb5a0', icon: 'carrot_gold', cat: ['learn', 'move'], min: 1 },
   { id: 'hskt', color: '#38c7c0', icon: 'note_double', cat: ['little', 'music'], min: 1 },
   { id: 'feel', color: '#ff5d8f', icon: 'heart', cat: ['music', 'learn'], min: 1 },
   { id: 'dance', color: '#a35cff', icon: 'note_blue', cat: ['music', 'move'], min: 1 },
@@ -57,18 +58,19 @@ export class Hub {
     if (app.inputKind() === 'camera' && st.button('scan', '', W - 286, 18, 84, 76, { icon: 'camera', color: COL.teal })) app.goto('scan', { next: 'hub' });
     if (st.button('tvb', '', W - 194, 18, 84, 76, { icon: 'right', color: COL.purple })) app.goto('start', { fresh: false });
     if (st.button('gear', '', W - 102, 18, 84, 76, { icon: 'gear', color: '#9ad7ff', hold: 1 })) app.openParent();
-    // tiles: 4 x 3
-    const tw = 292, th = 176, gx = 18, gy = 16, x0 = (W - (tw * 4 + gx * 3)) / 2, y0 = 116;
+    // tiles: five across, picture on top, name and a few words under it; a short last row sits in the middle
+    const cols = 5, tw = 238, th = 180, gx = 12, gy = 14, y0 = 114, rows = Math.ceil(GAMES.length / cols);
     GAMES.forEach((gm, i) => {
-      const x = x0 + (i % 4) * (tw + gx), y = y0 + Math.floor(i / 4) * (th + gy), locked = n < gm.min;
+      const row = Math.floor(i / cols), inRow = row === rows - 1 ? GAMES.length - cols * (rows - 1) : cols, x0 = (W - (tw * inRow + gx * (inRow - 1))) / 2;
+      const x = x0 + (i % cols) * (tw + gx), y = y0 + row * (th + gy), locked = n < gm.min;
       if (st.button('g_' + gm.id, '', x, y, tw, th, { color: gm.color, r: 30, alpha: locked ? 0.55 : 1 })) this.open(gm);
       const bob = Math.sin(this.t * 2 + i) * 4;
       g.save(); g.globalAlpha = locked ? 0.55 : 1;
-      g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.arc(x + 74, y + 72, 56, 0, Math.PI * 2); g.fill();
-      st.spriteFit(gm.icon, x + 74, y + 72 + bob, 96, 92);
-      st.text(t('h_' + gm.id) === 'h_' + gm.id ? t('g_' + gm.id) : t('h_' + gm.id), x + 132 + (tw - 142) / 2, y + 62, { size: 27, color: '#fff', stroke: 'rgba(0,0,0,0.28)', sw: 6, maxW: tw - 146 });
-      st.text(t('d_' + gm.id), x + 132 + (tw - 142) / 2, y + 100, { size: 19, color: '#fff', stroke: 'rgba(0,0,0,0.22)', sw: 4, maxW: tw - 146 });
-      if (gm.min > 1) st.text('2-4', x + tw - 40, y + th - 30, { size: 22, color: '#fff', stroke: 'rgba(0,0,0,0.3)', sw: 5 });
+      g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.arc(x + tw / 2, y + 62, 50, 0, Math.PI * 2); g.fill();
+      st.spriteFit(gm.icon, x + tw / 2, y + 62 + bob, 88, 84);
+      st.text(t('h_' + gm.id) === 'h_' + gm.id ? t('g_' + gm.id) : t('h_' + gm.id), x + tw / 2, y + 128, { size: 24, color: '#fff', stroke: 'rgba(0,0,0,0.28)', sw: 6, maxW: tw - 20 });
+      st.text(t('d_' + gm.id), x + tw / 2, y + 157, { size: 18, color: '#fff', stroke: 'rgba(0,0,0,0.22)', sw: 4, maxW: tw - 24 });
+      if (gm.min > 1) st.text('2-4', x + tw - 36, y + 26, { size: 22, color: '#fff', stroke: 'rgba(0,0,0,0.3)', sw: 5 });
       g.restore();
     });
     if (st.useFocus && !st.focus) st.focus = 'g_run';

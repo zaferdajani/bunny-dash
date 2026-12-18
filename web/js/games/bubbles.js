@@ -22,7 +22,7 @@ export class Bubbles {
     this.bub = [[], [], [], []]; this.pops = [0, 0, 0, 0]; this.pt = 0; this.phase = 'intro'; this.ended = false; this.round = -1; this.done = []; this.target = null;
     this.goal = this.words ? (settings.level === 'little' ? 6 : 9) : level().reps * 2; this.len = 75; this.spawnT = [0, 0.4, 0.8, 1.2];
     this.order = shuffle(NOUNS.map(n => n[0])); this.qs = shuffle(QUESTIONS);
-    A.playMusic('family', 0.3); this.cast.bunnyShow('wave'); A.say(this.words ? 'word_intro' : 'bub_intro');
+    A.playMusic('family', 0.3); this.cast.bunnyShow('wave'); if (!o.quiet) A.say(this.words ? 'word_intro' : 'bub_intro');
   }
   playable = true;
   // where a bubble is on screen: along a ray from the character's shoulder, a little inside its full reach
@@ -112,7 +112,7 @@ export class Bubbles {
     g.fillStyle = this.words ? 'rgba(255,255,255,0.94)' : hexA(b.col, 0.55); g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
     g.lineWidth = Math.max(3, R * 0.09); g.strokeStyle = this.words ? PCOL[i] : b.col; g.stroke();
     g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.ellipse(x - R * 0.35, y - R * 0.4, R * 0.22, R * 0.13, -0.6, 0, Math.PI * 2); g.fill();
-    st.sprite(b.fill, x, y, R * (this.words ? 1.25 : 0.95), { center: true });
+    if (b.label != null) st.text(b.label, x, y + R * 0.06, { size: R * 1.25, color: COL.ink, stroke: false }); else st.sprite(b.fill, x, y, R * (this.words ? 1.25 : 0.95), { center: true });
     g.restore();
   }
   draw(g) {
