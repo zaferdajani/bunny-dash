@@ -42,7 +42,7 @@ const TXT = {
   highfive: ['HIGH FIVE!', 'كفّك!'], jumpTog: ['JUMP TOGETHER!', 'نطّوا مع بعض!'], mirror: ['MIRROR ME', 'قلّدني'], battle: ['DANCE BATTLE', 'تحدّي الرقص'], race: ['EXERCISE RACE', 'سباق الرياضة'],
   need2: ['This game needs 2 players or more', 'هذه اللعبة بدها لاعبين أو أكثر'], breatheIn: ['Breathe in…', 'شهيق…'], breatheOut: ['Breathe out…', 'زفير…'],
   // exercises
-  ex_jacks: ['JUMPING JACKS', 'نط وافتح'], ex_squats: ['SQUATS', 'انزل واطلع'], ex_arms: ['ARMS UP', 'إيدين لفوق'], ex_hops: ['BUNNY HOPS', 'نطّات الأرنب'], ex_sides: ['SIDE HOPS', 'نط يمين وشمال'],
+  ex_jacks: ['JUMPING JACKS', 'نط وافتح'], ex_knees: ['HIGH KNEES', 'ركب لفوق'], ex_toes: ['TOE TOUCH', 'المس أصابع رجليك'], step_back_w: ['Step back so I can see all of you', 'ارجع شوي لورا لأشوفك كلك'], ex_squats: ['SQUATS', 'انزل واطلع'], ex_arms: ['ARMS UP', 'إيدين لفوق'], ex_hops: ['BUNNY HOPS', 'نطّات الأرنب'], ex_sides: ['SIDE HOPS', 'نط يمين وشمال'],
   // settings
   settings: ['Grown-ups corner', 'ركن الأهل'], back: ['Back', 'رجوع'], speed: ['Speed', 'السرعة'], sens: ['Body sensitivity', 'حساسية الجسم'], slow: ['slow', 'بطيء'], normal: ['normal', 'عادي'], fast: ['fast', 'سريع'],
   low: ['low', 'منخفضة'], high: ['high', 'عالية'], level: ['Level', 'المستوى'], lv_little: ['little (3–5)', 'صغار (٣-٥)'], lv_kid: ['kids (6–10)', 'أطفال (٦-١٠)'], lv_big: ['big (11+)', 'كبار (١١+)'],
@@ -72,7 +72,9 @@ export const SAY = {
   c_ready: ['Stand in the box!', 'وقّف جوّا المربع!'], still: ['Stand still!', 'اثبت!'], center: ['Move to the middle!', 'تعال عالنص!'], feet: ['Step back, show your feet!', 'ارجع لورا، فرجيني رجليك!'],
   hops: ['Now do three little jumps!', 'هلّأ انط ثلاث نطّات صغار!'], hopGo: ['I learned your jump!', 'تعلّمت نطّتك!'], cant: ['I can’t see you.', 'مش شايفك.'], comeBack: ['Come back so I can see you!', 'ارجع حتى أشوفك!'],
   oops: ['Oops! Try again!', 'أوبس! جرّب مرة ثانية!'], faster: ['Faster!', 'أسرع!'], dance: ['Dance with me! Copy my moves!', 'ارقص معي! اعمل مثل حركاتي!'],
-  danceBattle: ['Dance battle! Copy my moves!', 'تحدي الرقص! اعملوا مثل حركاتي!'], ex_jacks: ['Jumping jacks!', 'نط وافتح!'], ex_squats: ['Squats! Down and up!', 'انزل واطلع!'],
+  danceBattle: ['Dance battle! Copy my moves!', 'تحدي الرقص! اعملوا مثل حركاتي!'], ex_jacks: ['Jumping jacks!', 'نط وافتح!'], ex_knees: ['High knees! Up, up, up!', 'ركب لفوق! فوق، فوق، فوق!'], ex_toes: ['Reach down and touch your toes!', 'انزل والمس أصابع رجليك!'],
+  tip_arms: ['Reach up high, all the way to the sky!', 'مدّ إيديك لفوق، للسما!'], tip_squats: ['Go down a little lower, like sitting on a chair!', 'انزل شوي كمان، كأنك قاعد على كرسي!'], tip_knees: ['Lift your knees up high!', 'ارفع ركبك لفوق!'], tip_toes: ['Reach down a little more!', 'انزل شوي كمان!'],
+  step_back: ['Step back a little, so I can see all of you.', 'ارجع شوي لورا، لأشوفك كلك.'], ex_squats: ['Squats! Down and up!', 'انزل واطلع!'],
   ex_arms: ['Arms up, arms down!', 'إيدين لفوق، إيدين لتحت!'], ex_hops: ['Bunny hops!', 'نطّات الأرنب!'], ex_sides: ['Hop to the side!', 'نط على الجنب!'], highfive: ['Give a high five!', 'اعطوا كفّ!'],
   c_together: ['Jump together!', 'نطّوا مع بعض!'], w_eyes: ['Eyes!', 'عيون!'], w_ears: ['Ears!', 'دينين!'], w_mouth: ['Mouth!', 'تمّ!'], w_nose: ['Nose!', 'منخار!'],
   calm: ['Let’s calm down. Breathe slowly, and stretch with me.', 'يلّا نرتاح. تنفّس بشويش، وتمطّى معي.'],

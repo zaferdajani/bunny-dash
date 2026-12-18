@@ -86,6 +86,17 @@ The playthroughs include controls where the player only stands still (those must
 **Not covered by these tests** (needs a real device): the real pose model on a real camera, frame rate on the
 family's phone, the PeerJS link between two devices, AirPlay / Chromecast, and the native builds.
 
+## Measuring how well a move is done
+
+`js/core/form.js` rates measured moves (arms up, squats, high knees, toe touch) instead of only detecting them. The
+method follows the Gym Form Coach skill: one signal per move, reps found by turning points with hysteresis, each rep
+given a range against a target and an evenness against the player's own reps, and no result when the working joints
+are hidden or out of the picture ("Step back so I can see all of you"). Changed for children seen from the front:
+signals that survive a front view (hip drop, knee height, hand travel, shoulder angle), no points for slow lowering,
+and no failing: a small move counts, a full move earns gold, two small ones get one spoken tip.
+The targets (130 degrees, 0.45 torso, 55%, 60%) are this game's own starting values, not a medical standard.
+The tracker also brightens the frame for the pose model in a dim room, and loads the bundled model before the network.
+
 ## Arms and shoulders
 
 `js/core/cutrig.js` holds the joint rules, applied to every character whether a stored pose or a live player drives it:
@@ -98,7 +109,7 @@ Arms keep their drawn length up to shoulder height and lengthen by at most 38% o
 ## Voices and music
 
 - English: Bunny's voice is Kokoro-82M `af_heart` (Apache-2.0), speed 0.95, +3.5 semitones: the same voice as
-  the first game. All 201 English lines are recorded (`tools/make_voice.py`).
+  the first game. All 208 English lines are recorded (`tools/make_voice.py`).
 - Arabic: no recorded clips are bundled. The earlier Piper `ar_JO-kareem` clips were removed (unlicensed training
   data). Every Arabic line is read by the device's own offline Arabic voice until a licensed voice is recorded.
 - Music and sound effects: CC0. Every asset and its licence is listed in `CREDITS.md`. The sing-along tunes are synthesised.

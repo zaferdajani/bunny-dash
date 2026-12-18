@@ -45,6 +45,9 @@ const SWAY_R = withP(UP, { 15: [-.35, -2.2], 16: [1.05, -1.95], 13: [-.45, -1.62
 const HUG = withP(STAND, { 13: [-.55, -.55], 14: [.55, -.55], 15: [.3, -.85], 16: [-.3, -.85] });
 const STOMP_L = withP(STAND, { 25: [-.3, .5], 27: [-.3, 1.05] });
 const STOMP_R = withP(STAND, { 26: [.3, .5], 28: [.3, 1.05] });
+// a high knee: the knee comes up nearly level with the hip
+const HIGH_L = withP(STAND, { 25: [-.3, .14], 27: [-.3, .72], 13: [-.5, -.55], 15: [-.3, -.75] });
+const HIGH_R = withP(STAND, { 26: [.3, .14], 28: [.3, .72], 14: [.5, -.55], 16: [.3, -.75] });
 // yoga for small bodies: mountain (= UP), star (= JACK), tree (one foot on the other knee, hands together up)
 const TREE = withP(arms(STAND, [-.45, -1.6], [-.06, -2.15]), { 26: [.62, .55], 28: [.24, .78] });
 const WARRIOR = withP(TPOSE, { 25: [-.62, .62], 27: [-.72, 1.36], 26: [.5, .72], 28: [.82, 1.38], 23: [-.22, .12], 24: [.22, .12] });
@@ -90,6 +93,8 @@ export const DEMOS = {
   face: [[0, STAND], [.5, FACE], [2.6, FACE], [3.0, STAND], [3.2, STAND]],
   clap: [[0, CLAP_B], [.18, CLAP_A], [.36, CLAP_B], [.54, CLAP_A], [.72, CLAP_B], [.9, CLAP_A], [1.08, CLAP_B], [1.26, CLAP_A], [1.44, CLAP_B]],
   stomp: [[0, STAND], [.2, STOMP_L], [.4, STAND], [.6, STOMP_R], [.8, STAND]],
+  highknees: [[0, STAND], [.3, HIGH_L], [.6, STAND], [.9, HIGH_R], [1.2, STAND]],
+  toetouch: [[0, STAND], [.7, TOES], [1.1, TOES], [1.8, STAND], [2.1, STAND]],
   wide: [[0, STAND], [.5, TPOSE], [2.6, TPOSE], [3.0, STAND], [3.2, STAND]],
   hug: [[0, STAND], [.6, HUG], [2.8, HUG], [3.2, STAND], [3.4, STAND]],
   wave: [[0, WAVE_A], [.35, WAVE_B], [.7, WAVE_A], [1.05, WAVE_B], [1.4, WAVE_A]],

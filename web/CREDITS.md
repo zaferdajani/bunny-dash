@@ -20,6 +20,8 @@ Checked 18 Dec 2026. Nothing in `web/` is taken from a film, a TV show, a commer
 | "My Feelings Song", all spoken lines | `js/core/i18n.js` | Written for this game | Ours |
 | Fonts | `assets/fonts/*` | Fredoka, Baloo 2, Noto Naskh Arabic | SIL Open Font Licence 1.1 (texts included) |
 | Body tracking | `vendor/mediapipe/*` | Google MediaPipe Tasks Vision | Apache-2.0 |
+| Pose model, inside the app | `vendor/models/pose_landmarker_full.task` | Google MediaPipe Pose Landmarker (full, float16), unmodified | Apache-2.0 (licence text beside it) |
+| Form-measuring method | `js/core/form.js` | Our own code; the method (joint signal, turning points, range and evenness per rep) follows the Gym Form Coach skill the family supplied | Ours; no code or assets copied except the model above |
 | Phone-to-TV link | `vendor/peerjs.min.js` | PeerJS | MIT |
 
 CC0 means public domain: free for any use, also commercial, with no credit required.

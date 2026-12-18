@@ -7,6 +7,7 @@ import { Checker } from '../js/core/checker.js';
 import { P as STICK, DANCE, CALM, DEMOS, MOVES, track } from '../js/core/rig.js';
 import { similarity, toLandmarks, fromLandmarks } from '../js/core/pose.js';
 import { RepCounter } from '../js/games/exercise.js';
+import { FormCounter, RepMeter, angle } from '../js/core/form.js';
 import { handsTouch } from '../js/games/party.js';
 import * as Cut from '../js/core/cutrig.js';
 import fs from 'node:fs';
@@ -79,6 +80,41 @@ ok('high five: raised hands meeting count; a T-pose touch at shoulder height doe
   assert(up < 0.45, 'raised hands touching ' + up);
   const tp = handsTouch(a({ p: STICK.TPOSE, cx: 0.7 }), a({ p: STICK.TPOSE, cx: 0.7 - 2.8 * 0.14 / (16 / 9) }), 16 / 9, 0.14);
   assert(tp > 0.45, 'T-pose hands must not count');
+});
+
+console.log('form meter');
+const formRun = (id, demo, sec, sens) => { const w = world(), c = new FormCounter(id, sens), lv = []; if (demo) w.sim.loop(0, demo); w.run(sec, () => { c.update(w.P.p[0].lm, w.P.rulerOf(0), w.P.aspect, w.P.t); lv.push(c.level); }); return { c, top: Math.max(...lv) }; };
+ok('measured moves: each full demo rep is counted once and rated full', () => {
+  for (const [id, demo, sec, want] of [['arms', 'arms', 6.9, 4], ['squats', 'squats', 8, null], ['knees', 'highknees', 6.1, 10], ['toes', 'toetouch', 8.5, 4]]) {
+    const { c, top } = formRun(id, demo, sec), per = DEMOS[demo][DEMOS[demo].length - 1][0], exp = want ?? Math.floor(sec / per);
+    assert(Math.abs(c.count - exp) <= 1, `${id}: counted ${c.count}, expected about ${exp}`);
+    assert(c.big >= c.count - 1 && c.count > 0, `${id}: ${c.big} of ${c.count} rated full`);
+    assert(top > 0.85, `${id}: the live bar reached ${top.toFixed(2)}`);
+  }
+});
+ok('measured moves: standing still, waving and clapping count nothing; a small move counts but is not rated full', () => {
+  for (const id of ['arms', 'squats', 'knees', 'toes']) { assert.equal(formRun(id, null, 20).c.count, 0, id + ' while standing'); assert.equal(formRun(id, 'clap', 8).c.count, 0, id + ' while clapping'); }
+  for (const id of ['squats', 'knees', 'toes']) assert.equal(formRun(id, 'wave', 8).c.count, 0, id + ' while waving');
+  const march = formRun('knees', 'stomp', 6).c; assert(march.count >= 5 && march.big === 0, `low marching steps: ${march.count} counted, ${march.big} full`);
+  assert.equal(formRun('arms', 'jacks', 6).c.count > 3, true, 'jumping-jack arms are arm raises too');
+});
+ok('rep meter: hysteresis, glitches, range and evenness', () => {
+  const run = (f, sec = 10, o = {}) => { const m = new RepMeter({ target: 100, ...o }), reps = []; for (let i = 0; i < sec * 30; i++) { const r = m.push(f(i / 30, i), i * 1000 / 30); if (r) reps.push(r); } return reps; };
+  const wave = (amp, per = 2) => t => amp * (0.5 - 0.5 * Math.cos(2 * Math.PI * t / per));
+  let r = run(wave(100)); assert.equal(r.length, 5); assert(r.every(x => x.big && x.q > 0.9 && x.even > 0.9));
+  r = run(wave(60)); assert.equal(r.length, 5); assert(r.every(x => !x.big && Math.abs(x.q - 0.6) < 0.08), 'a 60% move counts and is rated 60%');
+  assert.equal(run(wave(25)).length, 0, 'a tiny wobble is not a rep');
+  assert.equal(run((t, i) => (i % 40 === 7 ? 140 : 0) + 3 * Math.sin(i)).length, 0, 'one-frame spikes and jitter are not reps');
+  r = run((t) => wave(t < 6 ? 100 : 50)(t), 12); assert(r.length === 6 && r[5].even < 0.7 && r[1].even > 0.9, 'a shorter rep than your others shows in evenness');
+  assert.equal(run((t, i) => i % 9 < 2 ? 100 : 0).length, 0, 'a 60 ms flash is too fast to be a person');
+});
+ok('form: joints out of the picture or hidden are reported, never guessed', () => {
+  const w = world(), c = new FormCounter('squats'); w.sim.loop(0, 'squats');
+  w.run(6, () => { const lm = w.P.p[0].lm.map((p, i) => i >= 25 ? { ...p, v: 0.1 } : p); c.update(lm, w.P.rulerOf(0), w.P.aspect, w.P.t); });
+  assert.equal(c.count, 0); assert.equal(c.problem, 'hidden');
+  const c2 = new FormCounter('toes'); w.run(3, () => { const lm = w.P.p[0].lm.map((p, i) => i >= 27 ? { ...p, y: 1.2 } : p); c2.update(lm, w.P.rulerOf(0), w.P.aspect, w.P.t); });
+  assert.equal(c2.problem, 'out');
+  const lm = { 0: { x: 0.5, y: 0.2 }, 1: { x: 0.5, y: 0.5 }, 2: { x: 0.5 + 0.3 / (16 / 9), y: 0.5 } }; assert(Math.abs(angle(lm, 0, 1, 2) - 90) < 0.01, 'angles use true picture proportions');
 });
 
 console.log('characters');
