@@ -17,7 +17,7 @@ import MediaPipeTasksVision
 final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     static let shared = PoseCamera()
 
-    private let session = AVCaptureSession()
+    let session = AVCaptureSession()          // also feeds the live camera boxes (CamOverlay)
     private let queue = DispatchQueue(label: "bd.camera", qos: .userInitiated)
     private let output = AVCaptureVideoDataOutput()
     private var input: AVCaptureDeviceInput?
@@ -48,6 +48,10 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     var onPose: ((String) -> Void)?
     /// small pictures, on the camera queue: (picture with dots for the phone panel, 0 nobody / 1 partly / 2 whole body, JPEG for the game page)
     var onPicture: ((UIImage?, Int, String?) -> Void)?
+    /// every look, on the camera queue: the bodies for the live boxes' body lines, and the picture's width / height
+    var onBodies: (([[(Double, Double, Double)]], Double) -> Void)?
+    /// the picture's turn, for the live boxes
+    var onOrientation: ((AVCaptureVideoOrientation) -> Void)?
 
     // MARK: start / stop
     func start(want: String, done: @escaping (Bool, [String: Any]) -> Void) {
@@ -229,6 +233,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private func applyOrientation() {
         guard let c = output.connection(with: .video) else { return }
         if c.isVideoOrientationSupported { c.videoOrientation = orientation }
+        let o = orientation; DispatchQueue.main.async { self.onOrientation?(o) }
         if c.isVideoMirroringSupported { c.automaticallyAdjustsVideoMirroring = false; c.isVideoMirrored = false }
     }
     private func watchOrientation() {
@@ -298,6 +303,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         #endif
         // no person is upside down in a living room: a figure found head-below-hips is a picture or a mistake, not a player
         bodies.removeAll { b in b.v[0] > 0.4 && b.v[23] > 0.4 && b.v[24] > 0.4 && b.y[0] > (b.y[23] + b.y[24]) / 2 }
+        onBodies?(bodies.map { b in (0..<33).map { (b.x[$0], b.y[$0], b.v[$0]) } }, Double(w) / Double(max(1, h)))
         let shot = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer)) * 1000   // when the camera took this frame
         var s = String(format: "{\"a\":%.4f,\"ms\":%d,\"t\":%.1f,\"m\":\"%@\",\"P\":[", Double(w) / Double(max(1, h)), ms, shot.isFinite ? shot : 0, engineName)
         for (n, b) in bodies.enumerated() {
@@ -385,23 +391,19 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     // MARK: small pictures (they never leave the phone)
     private func pictures(_ pb: CVPixelBuffer, _ bodies: [Body], page: Bool) {
-        let src = CIImage(cvPixelBuffer: pb)
-        let k = 280 / max(1, src.extent.width)
-        let small = src.transformed(by: CGAffineTransform(scaleX: k, y: k))
-        guard let cg = ci.createCGImage(small, from: small.extent) else { return }
-        let plain = UIImage(cgImage: cg)
         var jpeg: String?
-        if page, let d = plain.jpegData(compressionQuality: 0.4) { jpeg = "data:image/jpeg;base64," + d.base64EncodedString() }
-        var panel: UIImage?
+        if page {
+            let src = CIImage(cvPixelBuffer: pb)
+            let k = 280 / max(1, src.extent.width)
+            let small = src.transformed(by: CGAffineTransform(scaleX: k, y: k))
+            if let cg = ci.createCGImage(small, from: small.extent), let d = UIImage(cgImage: cg).jpegData(compressionQuality: 0.4) {
+                jpeg = "data:image/jpeg;base64," + d.base64EncodedString()
+            }
+        }
+        let panel: UIImage? = nil
         var state = 0
         if panelWanted {
-            let size = plain.size
-            let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1; fmt.opaque = true
-            panel = UIGraphicsImageRenderer(size: size, format: fmt).image { ctx in
-                plain.draw(in: CGRect(origin: .zero, size: size))
-                let g = ctx.cgContext
-                g.setFillColor(UIColor.white.cgColor)
-                for b in bodies {
+            for b in bodies {
                     for i in [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28] where b.v[i] > 0.3 {
                         g.fillEllipse(in: CGRect(x: b.x[i] * Double(size.width) - 3, y: b.y[i] * Double(size.height) - 3, width: 6, height: 6))
                     }

@@ -177,6 +177,15 @@ export class NativeTracker {
     this.fpsT.push(now);
     for (const fn of this.listeners) fn(f);
   }
+  // the scan screen's camera box: the app shows its live camera and body lines exactly there (page points)
+  box(x, y, w, h, st) {
+    const r = st.cv.getBoundingClientRect(), s = st.scale;
+    const b = { x: Math.round(r.left + st.offX + x * s), y: Math.round(r.top + st.offY + y * s), w: Math.round(w * s), h: Math.round(h * s) };
+    this.boxT = performance.now();
+    const k = b.x + ',' + b.y + ',' + b.w + ',' + b.h;
+    if (k !== this.boxK) { this.boxK = k; this.post(Object.assign({ t: 'camBox', show: true }, b)); }
+    if (!this.boxTimer) this.boxTimer = setInterval(() => { if (this.boxK && performance.now() - this.boxT > 250) { this.boxK = null; this.post({ t: 'camBox', show: false }); } }, 120);
+  }
   // the scan screen asks for the small aiming picture only while it is showing it
   picture() { const t = performance.now(); if (t - this.pvT > 250) { this.pvT = t; this.post({ t: 'camPreview' }); } return this.preview; }
 }

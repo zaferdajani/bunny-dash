@@ -101,11 +101,19 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         }
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { _ in Hub.audioOn() }
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in Hub.audioOn() }
+        PoseCamera.shared.onBodies = { [weak self] bodies, a in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let o = self.pageCam, !o.isHidden { o.show(bodies: bodies, aspect: a) }
+                if let p = self.phone, self.isOnTV { p.camLive.show(bodies: bodies, aspect: a) }
+            }
+        }
+        PoseCamera.shared.onOrientation = { [weak self] o in self?.pageCam?.setMirror(o); self?.phone?.camLive.setMirror(o) }
         PoseCamera.shared.onPose = { [weak self] json in DispatchQueue.main.async { self?.sendPose(json) } }
         PoseCamera.shared.onPicture = { [weak self] panel, state, jpeg in
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                if let img = panel { self.phone?.showCameraNative(img, state: state) }
+                if PoseCamera.shared.panelWanted { self.phone?.showCameraNative(panel, state: state) }
                 if let j = jpeg { self.webView.evaluateJavaScript("window.__bdPreview&&window.__bdPreview('\(j)')", completionHandler: nil) }
             }
         }
@@ -115,6 +123,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     // body points go to the game as numbers. While the game is busy with the last ones, new ones wait and go
     // together in the next call: none is dropped, so the game sees every look at the right time.
     private var posePending = false
+    private var pageCam: CamOverlay?
     private var poseQueue: [String] = []
     private func sendPose(_ json: String) {
         poseQueue.append(json)
@@ -195,6 +204,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     func applyMode() {
         let on = isOnTV
         PoseCamera.shared.panelWanted = on
+        if on { pageCam?.isHidden = true }
         Hub.audioOn()
         webView.evaluateJavaScript("window.__bdSetTV && window.__bdSetTV(\(on ? "true" : "false"))", completionHandler: nil)
         snapTimer?.invalidate(); snapTimer = nil
@@ -243,6 +253,12 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
                 let js = String(data: d, encoding: .utf8) ?? "{}"
                 self?.webView.evaluateJavaScript("window.__bdCamReady&&window.__bdCamReady(\(ok ? "true" : "false"),\(js))", completionHandler: nil)
             }
+        case "camBox":   // where the game draws its camera box (page points): the live camera goes exactly there
+            let show = (m["show"] as? Bool) ?? false
+            if show && !isOnTV, let x = m["x"] as? Double, let y = m["y"] as? Double, let w = m["w"] as? Double, let h = m["h"] as? Double {
+                if pageCam == nil { let o = CamOverlay(session: PoseCamera.shared.session); webView.addSubview(o); pageCam = o }
+                pageCam?.frame = CGRect(x: x, y: y, width: w, height: h); pageCam?.isHidden = false
+            } else { pageCam?.isHidden = true }
         case "share":
             if let n = m["name"] as? String, let t = m["text"] as? String { share(name: n, text: t) }
         case "camStop":

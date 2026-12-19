@@ -14,6 +14,7 @@ final class PhoneViewController: UIViewController {
     private let fakeTV = UIView()                 // CI screenshots only (-BDDemoTV)
     private let tvPic = TouchMirrorView()
     private let camPic = UIImageView()
+    let camLive = CamOverlay(session: PoseCamera.shared.session)
     private let camLabel = UILabel()
     private let pageLabel = UILabel()
 
@@ -164,6 +165,11 @@ final class PhoneViewController: UIViewController {
         camPic.transform = CGAffineTransform(scaleX: -1, y: 1)   // a mirror, like the game on the TV: move right, see right
         camPic.heightAnchor.constraint(equalTo: camPic.widthAnchor, multiplier: 9.0 / 16.0).isActive = true
         stack.addArrangedSubview(camPic)
+        // the live camera (every frame) with the body lines, over the old still picture
+        camLive.translatesAutoresizingMaskIntoConstraints = false
+        camPic.superview?.addSubview(camLive)
+        NSLayoutConstraint.activate([camLive.leadingAnchor.constraint(equalTo: camPic.leadingAnchor), camLive.trailingAnchor.constraint(equalTo: camPic.trailingAnchor),
+                                     camLive.topAnchor.constraint(equalTo: camPic.topAnchor), camLive.bottomAnchor.constraint(equalTo: camPic.bottomAnchor)])
         camLabel.text = "Camera starts when you press PLAY or WARM-UP."
         camLabel.font = .systemFont(ofSize: 17, weight: .bold)
         camLabel.textColor = PhoneViewController.ink
@@ -213,8 +219,7 @@ final class PhoneViewController: UIViewController {
         else { camLabel.text = "📷  Camera is on." }
     }
     /// the phone's own camera picture with the body dots (0 nobody, 1 partly seen, 2 whole body)
-    func showCameraNative(_ img: UIImage, state: Int) {
-        camPic.image = img
+    func showCameraNative(_ img: UIImage?, state: Int) {
         camLabel.text = state == 2 ? "✅  I can see Minu." : state == 1 ? "🟡  Step back so I can see all of him, head to feet." : "🔴  I can't see Minu. Point the camera at him."
     }
     func pageChanged(_ page: String) {

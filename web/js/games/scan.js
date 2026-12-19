@@ -19,7 +19,9 @@ export function drawView(app, x, y, w, h, o = {}) {
   g.save(); st.rrect(vx, vy, vw, vh, 24); g.clip();
   g.fillStyle = '#26304a'; g.fillRect(vx, vy, vw, vh);
   const wantPic = settings.skel && app.source === 'tracker' && !app.onTV && o.picture !== false;
-  const pic = !wantPic ? null : (app.tracker && app.tracker.native) ? app.tracker.picture() : (v && v.readyState >= 2 ? v : null);
+  const nat = wantPic && app.tracker && app.tracker.native;
+  if (nat) app.tracker.box(vx, vy, vw, vh, st);   // the app puts its live camera over this box
+  const pic = !wantPic || nat ? null : (v && v.readyState >= 2 ? v : null);
   const showPic = !!pic;
   if (showPic) { g.save(); g.translate(vx + vw, vy); g.scale(-1, 1); g.drawImage(pic, 0, 0, vw, vh); g.restore(); g.fillStyle = 'rgba(20,20,50,0.18)'; g.fillRect(vx, vy, vw, vh); }
   const P = app.players;
