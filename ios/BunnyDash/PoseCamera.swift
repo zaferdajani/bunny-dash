@@ -296,7 +296,8 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         #if canImport(MediaPipeTasksVision)
         tuneEngine()
         #endif
-        uprightCheck(bodies)
+        // no person is upside down in a living room: a figure found head-below-hips is a picture or a mistake, not a player
+        bodies.removeAll { b in b.v[0] > 0.4 && b.v[23] > 0.4 && b.v[24] > 0.4 && b.y[0] > (b.y[23] + b.y[24]) / 2 }
         let shot = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer)) * 1000   // when the camera took this frame
         var s = String(format: "{\"a\":%.4f,\"ms\":%d,\"t\":%.1f,\"m\":\"%@\",\"P\":[", Double(w) / Double(max(1, h)), ms, shot.isFinite ? shot : 0, engineName)
         for (n, b) in bodies.enumerated() {
@@ -313,7 +314,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
         frameN += 1
         let pageWants = t0 < pagePreviewUntil
-        if frameN % 3 == 0 && (panelWanted || pageWants) { pictures(pb, bodies, page: pageWants) }   // about 15-20 pictures a second
+        if frameN % 6 == 0 && (panelWanted || pageWants) { pictures(pb, bodies, page: pageWants) }   // about 10 small pictures a second
     }
 
     /// if the picture reaches the tracker upside down (heads below hips), turn it the right way up and keep it so
@@ -385,12 +386,12 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // MARK: small pictures (they never leave the phone)
     private func pictures(_ pb: CVPixelBuffer, _ bodies: [Body], page: Bool) {
         let src = CIImage(cvPixelBuffer: pb)
-        let k = 360 / max(1, src.extent.width)
+        let k = 280 / max(1, src.extent.width)
         let small = src.transformed(by: CGAffineTransform(scaleX: k, y: k))
         guard let cg = ci.createCGImage(small, from: small.extent) else { return }
         let plain = UIImage(cgImage: cg)
         var jpeg: String?
-        if page, let d = plain.jpegData(compressionQuality: 0.5) { jpeg = "data:image/jpeg;base64," + d.base64EncodedString() }
+        if page, let d = plain.jpegData(compressionQuality: 0.4) { jpeg = "data:image/jpeg;base64," + d.base64EncodedString() }
         var panel: UIImage?
         var state = 0
         if panelWanted {
