@@ -133,9 +133,9 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     @discardableResult
     private func makeLandmarker(_ kind: String, gpu: Bool) -> Bool {
         guard let path = PoseCamera.modelPath(kind) else { return false }
-        let o = PoseLandmarkerOptions()
+        var o = PoseLandmarkerOptions()
         o.baseOptions.modelAssetPath = path
-        o.baseOptions.delegate = gpu ? .GPU : .CPU
+        o.baseOptions.delegate = gpu ? .gpu : .cpu
         o.runningMode = .video
         o.numPoses = maxPeople
         o.minPoseDetectionConfidence = 0.4
@@ -161,7 +161,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 var top = 1.0, bottom = 0.0
                 for i in 0..<33 {
                     let p = person[i]
-                    let v = Double(p.visibility?.floatValue ?? 1)
+                    let v = Double(p.visibility ?? 1)
                     b.x[i] = Double(p.x); b.y[i] = Double(p.y); b.v[i] = v
                     if v > 0.3 { top = min(top, b.y[i]); bottom = max(bottom, b.y[i]) }
                 }
