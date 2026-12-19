@@ -22,9 +22,9 @@ const BPM = [90, 110, 132];
 // the sung English verse (an original recording of the traditional song, made for this game): when each of the 32 words
 // is sung, in seconds from the start of the clip, found by listening to the recording. Faster rounds play it faster.
 const SONG = { en: 'music/hskt_en.m4a' };
-const SONG_T = [2.0, 3.5, 4.3, 4.5, 4.9, 5.3, 5.6, 6.1, 6.8, 8.3, 9.0, 9.3, 9.7, 10.1, 10.5, 10.8,
-  11.6, 12.2, 12.6, 13.1, 13.8, 14.5, 15.0, 15.7, 17.0, 18.1, 18.8, 18.9, 19.3, 19.9, 20.1, 20.5];
-const SONG_END = 21.6, RATE = [1, 1.12, 1.24];
+const SONG_T = [0.6, 1.98, 2.88, 3.18, 3.58, 4.18, 4.6, 5.02, 5.8, 8.04, 8.7, 8.88, 9.42, 10.1, 10.36, 10.8,
+  11.32, 12.26, 12.9, 13.44, 14.26, 14.86, 15.54, 16.4, 18.24, 19.38, 20.22, 20.32, 20.84, 21.54, 21.74, 22.3];
+const SONG_END = 23.2, RATE = [1, 1.12, 1.24];
 const SAYKEY = { head: 'head', shoulders: 'shoulders', knees: 'knees', toes: 'toes', eyes: 'w_eyes', ears: 'w_ears', mouth: 'w_mouth', nose: 'w_nose' };
 const WCOL = { head: COL.pink, shoulders: COL.blue, knees: COL.green, toes: COL.orange, eyes: COL.purple, ears: COL.teal, mouth: COL.pink, nose: COL.orange };
 
