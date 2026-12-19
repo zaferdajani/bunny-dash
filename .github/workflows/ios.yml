@@ -49,7 +49,7 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
           d=json.load(sys.stdin)['devices']
-          c=[(k,x) for k,v in d.items() if 'iOS' in k for x in v if x["name"].startswith(("iPhone 17", "iPhone 16", "iPhone 15"))]
+          c=[(k,x) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(('iPhone 17', 'iPhone 16', 'iPhone 15'))]
           c.sort(key=lambda kx: kx[0]); print(c[-1][1]['udid'])")
           echo "simulator $UDID"
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
