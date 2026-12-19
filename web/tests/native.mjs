@@ -35,7 +35,7 @@ let err = await page.evaluate(() => window.__go(1.5));
 st = await page.evaluate(() => ({ people: app.lastFrame ? app.lastFrame.people.length : 0, fps: app.tracker.fps() > 0, model: app.tracker.model, live: app.players.live() }));
 assert(!err, err); assert.equal(st.people, 1); assert.equal(st.model, 'apple-vision'); assert(st.live, 'players see the body');
 // the aiming picture is asked for while the scan screen shows it
-assert(posts.includes('camPreview'), 'scan asks the app for the aiming picture');
+assert(posts.includes('camBox'), 'scan tells the app where its live camera box is'); assert(posts.includes('autoZoom'), 'scan turns on auto framing');
 await page.evaluate(() => { app.goto('hub'); }); err = await page.evaluate(() => window.__go(1)); assert(!err, err);
 st = await page.evaluate(() => ({ scene: app.sceneName, players: app.players.n }));
 await page.evaluate(() => app.stopCamera());
