@@ -3,6 +3,10 @@ options:
   bundleIdPrefix: com.zaferdajani
   deploymentTarget:
     iOS: "16.0"
+packages:
+  MediaPipeTasks:          # Google's on-device body tracking (Apache-2.0); the package must be taken from a branch
+    url: https://github.com/google-ai-edge/mediapipe
+    branch: master
 targets:
   BunnyDash:
     type: application
@@ -15,6 +19,12 @@ targets:
       - path: webroot          # the whole game, packed into the app (made by prepare-web.sh)
         type: folder
         buildPhase: resources
+      - path: models           # the body-tracking models (made by prepare-web.sh)
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: MediaPipeTasks
+        product: MediaPipeTasksVision
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zaferdajani.bunnydash

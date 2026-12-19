@@ -161,6 +161,7 @@ export class NativeTracker {
   stop() { this.on = false; this.preview = null; this.post({ t: 'camStop' }); }
   pose(m) {
     if (!this.on) return;
+    if (m.m) this.model = m.m;
     const t = performance.now(), f = unpackFrame(m);
     f.ts = t; f.w = this.cam.w; f.h = this.cam.h; f.model = this.model; if (m.d != null) this.dark = !!m.d;
     this.ms.push(m.ms || 0); if (this.ms.length > 60) this.ms.shift();

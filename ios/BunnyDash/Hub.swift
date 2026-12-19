@@ -102,6 +102,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     func start() {
         guard !started else { return }
         started = true
+        if Hub.demoTV { PoseCamera.shared.selfTest() }
         // ask for the camera once, up front, on the phone (so no question ever pops up on the TV)
         AVCaptureDevice.requestAccess(for: .video) { _ in
             DispatchQueue.main.async { self.load() }

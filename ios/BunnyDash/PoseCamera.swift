@@ -2,11 +2,18 @@ import AVFoundation
 import Vision
 import UIKit
 import CoreImage
+#if canImport(MediaPipeTasksVision)
+import MediaPipeTasksVision
+#endif
 
-/// The scanner, done by the phone itself: Apple's camera (AVFoundation) and Apple's body tracking (Vision).
-/// Every camera frame is looked at here, on this phone, and thrown away. Only body-point numbers leave this file.
-/// The game expects 33 points per person (the MediaPipe layout). Vision finds 17 of them; the small ones
-/// (hands, feet, mouth, eye corners) are worked out from the joints next to them.
+/// The scanner, done by the phone itself: Apple's camera (AVFoundation) and body tracking that runs on this phone.
+/// Every camera frame is looked at here and thrown away. Only body-point numbers leave this file.
+///
+/// Body tracking has two engines:
+/// 1. MediaPipe Pose Landmarker (Google, Apache-2.0), built into the app: 33 real points per person, the same
+///    engine and the same points as the web game, so hands, feet and face are measured.
+/// 2. Apple Vision as the stand-by if MediaPipe cannot start: 17 real points, the small ones (hands, feet, mouth)
+///    worked out from the joints next to them.
 final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     static let shared = PoseCamera()
 
@@ -22,6 +29,17 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var lrVotes = 0          // which side Vision calls "left" is checked against people facing the camera
     private var lrLocked = false
     private var lrSwap = false
+
+    private var engineName = "apple-vision"
+    private var times: [Int] = []
+    #if canImport(MediaPipeTasksVision)
+    private var mp: PoseLandmarker?
+    private var mpKind = ""            // "lite" or "full"
+    private var mpGPU = true
+    private var mpFails = 0
+    private var mpLastTs = 0
+    private var mpTriedFull = false
+    #endif
 
     var maxPeople = 4
     var panelWanted = false                      // the phone's own camera picture (TV mode)
@@ -66,7 +84,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         session.addInput(inp); input = inp
         if session.canSetSessionPreset(.hd1280x720) { session.sessionPreset = .hd1280x720 }
         if !session.outputs.contains(output) {
-            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)]
+            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)]
             output.alwaysDiscardsLateVideoFrames = true
             output.setSampleBufferDelegate(self, queue: queue)
             if session.canAddOutput(output) { session.addOutput(output) }
@@ -80,11 +98,96 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             device.unlockForConfiguration()
         } catch { }
 
-        lrVotes = 0; lrLocked = false; lrSwap = false; frameN = 0
+        lrVotes = 0; lrLocked = false; lrSwap = false; frameN = 0; times = []
+        startEngine()
         let landscape = orientation == .landscapeLeft || orientation == .landscapeRight
         return (true, ["w": landscape ? 1280 : 720, "h": landscape ? 720 : 1280, "how": "app camera: " + device.localizedName,
-                       "label": device.localizedName, "facing": front ? "user" : "environment", "model": "apple-vision"])
+                       "label": device.localizedName, "facing": front ? "user" : "environment", "model": engineName])
     }
+
+    // MARK: MediaPipe
+    private static func modelPath(_ kind: String) -> String? {
+        guard let u = Bundle.main.resourceURL?.appendingPathComponent("models/pose_landmarker_\(kind).task"),
+              FileManager.default.fileExists(atPath: u.path) else { return nil }
+        return u.path
+    }
+    /// the light model first (fast on every phone); the full model takes over on phones that are quick enough
+    private func startEngine() {
+        engineName = "apple-vision"
+        #if canImport(MediaPipeTasksVision)
+        mp = nil; mpFails = 0; mpLastTs = 0; mpTriedFull = false
+        for kind in ["lite", "full"] {
+            for gpu in [true, false] where mp == nil { _ = makeLandmarker(kind, gpu: gpu) }
+            if mp != nil { break }
+        }
+        #endif
+    }
+    /// build check (simulator): does the tracking engine start with the models packed in the app?
+    func selfTest() {
+        queue.async {
+            self.startEngine()
+            NSLog("BD engine: \(self.engineName) lite=\(PoseCamera.modelPath("lite") != nil) full=\(PoseCamera.modelPath("full") != nil)")
+        }
+    }
+    #if canImport(MediaPipeTasksVision)
+    @discardableResult
+    private func makeLandmarker(_ kind: String, gpu: Bool) -> Bool {
+        guard let path = PoseCamera.modelPath(kind) else { return false }
+        let o = PoseLandmarkerOptions()
+        o.baseOptions.modelAssetPath = path
+        o.baseOptions.delegate = gpu ? .GPU : .CPU
+        o.runningMode = .video
+        o.numPoses = maxPeople
+        o.minPoseDetectionConfidence = 0.4
+        o.minPosePresenceConfidence = 0.4
+        o.minTrackingConfidence = 0.4
+        guard let lm = try? PoseLandmarker(options: o) else { return false }
+        mp = lm; mpKind = kind; mpGPU = gpu; mpFails = 0; mpLastTs = 0; times = []
+        engineName = "mediapipe-\(kind)/" + (gpu ? "GPU" : "CPU")
+        return true
+    }
+    private func mediapipe(_ pb: CVPixelBuffer, _ sb: CMSampleBuffer) -> [Body]? {
+        guard let lm = mp else { return nil }
+        do {
+            let img = try MPImage(pixelBuffer: pb)
+            var ts = Int(CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb)) * 1000)
+            if ts <= mpLastTs { ts = mpLastTs + 1 }
+            mpLastTs = ts
+            let res = try lm.detect(videoFrame: img, timestampInMilliseconds: ts)
+            mpFails = 0
+            var out: [Body] = []
+            for person in res.landmarks where person.count >= 33 {
+                var b = Body()
+                var top = 1.0, bottom = 0.0
+                for i in 0..<33 {
+                    let p = person[i]
+                    let v = Double(p.visibility?.floatValue ?? 1)
+                    b.x[i] = Double(p.x); b.y[i] = Double(p.y); b.v[i] = v
+                    if v > 0.3 { top = min(top, b.y[i]); bottom = max(bottom, b.y[i]) }
+                }
+                b.size = max(0, bottom - top)
+                out.append(b)
+            }
+            return out
+        } catch {
+            mpFails += 1
+            if mpFails >= 5 {   // this engine does not work on this phone: step down (graphics chip → processor → Apple Vision)
+                let kind = mpKind
+                mp = nil
+                if !(mpGPU && makeLandmarker(kind, gpu: false)) { mp = nil; engineName = "apple-vision" }
+            }
+            return nil
+        }
+    }
+    /// after two seconds of looks: a quick phone moves up to the full model, a phone that struggles with it moves back
+    private func tuneEngine() {
+        guard mp != nil, times.count >= 60 else { return }
+        let med = times.sorted()[times.count / 2]
+        if mpKind == "lite" && !mpTriedFull && med <= 14 { mpTriedFull = true; let g = mpGPU; if !makeLandmarker("full", gpu: g) { times = [] } }
+        else if mpKind == "full" && med > 28 { let g = mpGPU; if !makeLandmarker("lite", gpu: g) { times = [] } }
+        else { times.removeFirst(30) }
+    }
+    #endif
 
     // the picture is turned upright by the camera itself, following how the phone is held
     private func applyOrientation() {
@@ -131,19 +234,30 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let t0 = CACurrentMediaTime()
         let w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb)
         var bodies: [Body] = []
-        let handler = VNImageRequestHandler(cvPixelBuffer: pb, orientation: .up, options: [:])
-        do {
-            try handler.perform([request])
-            for o in request.results ?? [] {
-                guard let pts = try? o.recognizedPoints(.all) else { continue }
-                if let b = body(from: pts) { bodies.append(b) }
-            }
-        } catch { /* one bad frame */ }
+        var found = false
+        #if canImport(MediaPipeTasksVision)
+        if let r = mediapipe(pb, sampleBuffer) { bodies = r; found = true }
+        #endif
+        if !found {
+            let handler = VNImageRequestHandler(cvPixelBuffer: pb, orientation: .up, options: [:])
+            do {
+                try handler.perform([request])
+                for o in request.results ?? [] {
+                    guard let pts = try? o.recognizedPoints(.all) else { continue }
+                    if let b = body(from: pts) { bodies.append(b) }
+                }
+            } catch { /* one bad frame */ }
+        }
         bodies.sort { $0.size > $1.size }                       // the biggest (nearest) people are the players
         if bodies.count > maxPeople { bodies.removeLast(bodies.count - maxPeople) }
         let ms = Int((CACurrentMediaTime() - t0) * 1000)
 
-        var s = String(format: "{\"a\":%.4f,\"ms\":%d,\"P\":[", Double(w) / Double(max(1, h)), ms)
+        times.append(ms)
+        if times.count > 90 { times.removeFirst(times.count - 90) }
+        #if canImport(MediaPipeTasksVision)
+        tuneEngine()
+        #endif
+        var s = String(format: "{\"a\":%.4f,\"ms\":%d,\"m\":\"%@\",\"P\":[", Double(w) / Double(max(1, h)), ms, engineName)
         for (n, b) in bodies.enumerated() {
             if n > 0 { s += "," }
             s += "["
