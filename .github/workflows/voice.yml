@@ -27,6 +27,7 @@ jobs:
             cp /tmp/v/$l/*.m4a web/assets/audio/voice/$l/
             echo "$l: $(ls web/assets/audio/voice/$l/*.m4a | wc -l) clips"
           done
+          if [ -d /tmp/v/music ]; then cp /tmp/v/music/*.m4a web/assets/audio/music/ && ls /tmp/v/music; fi
           python3 web/tools/manifest.py web/assets/audio
       - name: Commit
         run: |

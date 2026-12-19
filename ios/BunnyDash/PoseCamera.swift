@@ -404,12 +404,6 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         var state = 0
         if panelWanted {
             for b in bodies {
-                    for i in [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28] where b.v[i] > 0.3 {
-                        g.fillEllipse(in: CGRect(x: b.x[i] * Double(size.width) - 3, y: b.y[i] * Double(size.height) - 3, width: 6, height: 6))
-                    }
-                }
-            }
-            for b in bodies {
                 let whole = b.v[11] > 0.35 && b.v[12] > 0.35 && b.v[23] > 0.35 && b.v[24] > 0.35 && (b.v[27] > 0.3 || b.v[28] > 0.3) && b.v[0] > 0.3
                 state = max(state, whole ? 2 : 1)
             }

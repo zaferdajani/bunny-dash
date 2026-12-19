@@ -70,6 +70,17 @@ export function playMusic(key, vol = 0.35, fallback = null) {
     if (b && music.key === key && !music.src) { music.src = playBuf(b, musicGain, { loop: true }); }
   });
 }
+// a sung song clip (one verse), started at an exact time so the game can follow the singing; rate > 1 = faster
+let clip = null;
+export function preloadClip(path) { if (ctx) load(path); }
+export function hasClip(path) { return !!buffers[path]; }
+export function playClip(path, rate = 1, vol = 0.9) {
+  const b = buffers[path]; if (!ctx || !b) return null;
+  stopClip(); const t0 = ctx.currentTime + 0.06;
+  clip = playBuf(b, master, { vol, rate, when: 0.06 });
+  return t0;
+}
+export function stopClip() { if (clip) { try { clip.stop(); } catch (e) { /* done */ } } clip = null; }
 export function stopMusic() { if (music.src) { try { music.src.stop(); } catch (e) { /* already stopped */ } } music.src = null; music.key = null; }
 export function pauseMusic(on) { music.paused = on; }
 export const musicKey = () => music.key;
