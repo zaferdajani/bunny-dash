@@ -39,6 +39,18 @@ final class BundleServer: NSObject, WKURLSchemeHandler {
 /// Owns the one game view and moves it between the phone and the TV.
 /// The game keeps running (body tracking, sound) while it moves, so nothing restarts.
 /// The game itself is inside the app; the camera and the body tracking are the phone's own (PoseCamera).
+extension Notification.Name { static let bdAudioWake = Notification.Name("bdAudioWake") }
+
+extension Hub {
+    /// game sound plays even with the silent switch on, goes to the TV over AirPlay, and comes back after anything interrupts it
+    static func audioOn() {
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .default, options: [])
+        try? s.setActive(true)
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .bdAudioWake, object: nil) }
+    }
+}
+
 final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     static let shared = Hub()
     static let webURL = URL(string: "https://zaferdajani.github.io/bunny-dash/web/index.html?app=ios")!   // only used if the packed game is missing
@@ -81,6 +93,14 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         webView.allowsBackForwardNavigationGestures = false
         if #available(iOS 16.4, *) { webView.isInspectable = true }
 
+        NotificationCenter.default.addObserver(forName: .bdAudioWake, object: nil, queue: .main) { [weak self] _ in
+            self?.webView.evaluateJavaScript("window.__bdAudioWake&&window.__bdAudioWake()", completionHandler: nil)
+        }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { n in
+            if let v = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, v == AVAudioSession.InterruptionType.ended.rawValue { Hub.audioOn() }
+        }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { _ in Hub.audioOn() }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in Hub.audioOn() }
         PoseCamera.shared.onPose = { [weak self] json in DispatchQueue.main.async { self?.sendPose(json) } }
         PoseCamera.shared.onPicture = { [weak self] panel, state, jpeg in
             DispatchQueue.main.async {
@@ -175,6 +195,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     func applyMode() {
         let on = isOnTV
         PoseCamera.shared.panelWanted = on
+        Hub.audioOn()
         webView.evaluateJavaScript("window.__bdSetTV && window.__bdSetTV(\(on ? "true" : "false"))", completionHandler: nil)
         snapTimer?.invalidate(); snapTimer = nil
         if on {
@@ -243,7 +264,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         applyMode()
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) {   // one line in the log: did the packed game start?
-            webView.evaluateJavaScript("location.protocol+' '+JSON.stringify(window.__bdState?window.__bdState():{started:false})+' native='+!!(window.BDNative&&window.BDNative.camera)+' err='+(window.app&&window.app.lastError||'')") { r, e in
+            webView.evaluateJavaScript("location.protocol+' '+JSON.stringify(window.__bdState?window.__bdState():{started:false})+' native='+!!(window.BDNative&&window.BDNative.camera)+' sound='+(window.__bdSound?window.__bdSound():'?')+' err='+(window.app&&window.app.lastError||'')") { r, e in
                 NSLog("BD game: \(String(describing: r)) \(e.map { String(describing: $0) } ?? "")")
             }
         }

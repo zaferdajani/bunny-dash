@@ -27,11 +27,12 @@ export function unlock() {
     analyser = ctx.createAnalyser(); analyser.fftSize = 512; levelBuf = new Float32Array(analyser.fftSize);
     voiceGain.connect(analyser); analyser.connect(master);
   }
-  if (ctx.state === 'suspended') ctx.resume();
+  if (ctx.state !== 'running') try { ctx.resume(); } catch (e) { /* tried again below */ }
   if (!audioState.unlocked) { preloadSfx(SFX); setTimeout(preloadAllVoice, 1200); }   // nothing should have to be fetched at the moment it is needed
   audioState.unlocked = true;
   if (window.speechSynthesis) try { speechSynthesis.getVoices(); } catch (e) { /* ignore */ }
 }
+export const soundState = () => (ctx ? ctx.state : 'none');
 export const now = () => (ctx ? ctx.currentTime : performance.now() / 1000);
 
 function load(path) {
@@ -150,8 +151,11 @@ export function voiceLevel() {
 }
 
 // call every frame: music ducks while Bunny talks
+let wakeT = 0;
 export function updateAudio(dt) {
   if (!ctx) return;
+  // the phone can switch sound off under us (the camera opening, a call, the TV link): wake it again, once a second
+  if (ctx.state !== 'running' && (wakeT += dt) > 1) { wakeT = 0; try { ctx.resume(); } catch (e) { /* next second */ } }
   const want = (!settings.music || music.paused) ? 0 : music.vol * (speaking() ? 0.3 : 1);
   musicGain.gain.value += (want - musicGain.gain.value) * Math.min(1, dt * 6);
   if (music.key && !music.src) { const b = buffers['music/' + music.key + '.m4a']; if (b) music.src = playBuf(b, musicGain, { loop: true }); else if (b === undefined) { const k = music.key, f = music.fallback; music.key = null; playMusic(k, music.vol, f); } }

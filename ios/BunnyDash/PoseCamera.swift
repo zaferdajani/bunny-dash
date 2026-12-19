@@ -56,6 +56,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             self.queue.async {
                 let r = self.configure(want: want)
                 if r.0 && !self.session.isRunning { self.session.startRunning() }
+                Hub.audioOn()
                 DispatchQueue.main.async {
                     if r.0 { self.watchOrientation() }
                     done(r.0, r.1)
@@ -78,6 +79,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         guard let device = picked ?? AVCaptureDevice.default(for: .video) else { return (false, ["error": "no camera"]) }
         guard let inp = try? AVCaptureDeviceInput(device: device) else { return (false, ["error": "camera busy"]) }
 
+        session.automaticallyConfiguresApplicationAudioSession = false   // the camera must not take the game's sound away
         session.beginConfiguration()
         if let old = input { session.removeInput(old); input = nil }
         guard session.canAddInput(inp) else { session.commitConfiguration(); return (false, ["error": "camera refused"]) }

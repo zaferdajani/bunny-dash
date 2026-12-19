@@ -159,6 +159,9 @@ async function boot() {
   loadRig('bunny');
   // native shells and tests talk to the game through these
   window.__bdSetTV = on => { app.onTV = !!on; document.documentElement.classList.toggle('bd-tv', !!on); };
+  if (window.BDNative) { try { A.unlock(); } catch (e) { /* first touch will do it */ } }   // in the app sound needs no first touch
+  window.__bdSound = () => A.soundState();
+  window.__bdAudioWake = () => { try { A.unlock(); } catch (e) { /* ignore */ } };
   window.__bdPress = id => { A.unlock(); app.stage.remotePress.push(id); return true; };
   // the big buttons of the native phone shell (ios/BunnyDash) map onto the game like this
   window.__bd2Action = a => {
