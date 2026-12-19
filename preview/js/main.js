@@ -137,7 +137,7 @@ class App {
     st.begin(dt);
     if (this.scene) { if (!this.overlay) this.scene.update(dt); this.scene.draw(st.g, dt); }
     if (this.overlay) { this.overlay.update(dt); this.overlay.draw(st.g, dt); }
-    this.cursor.update(dt); this.cursor.draw(st.g);
+    this.cursor.update(dt); this.cursor.draw(st.g, st);
     this.test.update(dt); this.test.draw(st);
     this.sendUi();
     st.end();
