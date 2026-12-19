@@ -161,6 +161,7 @@ final class PhoneViewController: UIViewController {
         camPic.contentMode = .scaleAspectFit
         camPic.layer.cornerRadius = 12
         camPic.clipsToBounds = true
+        camPic.transform = CGAffineTransform(scaleX: -1, y: 1)   // a mirror, like the game on the TV: move right, see right
         camPic.heightAnchor.constraint(equalTo: camPic.widthAnchor, multiplier: 9.0 / 16.0).isActive = true
         stack.addArrangedSubview(camPic)
         camLabel.text = "Camera starts when you press PLAY or WARM-UP."
