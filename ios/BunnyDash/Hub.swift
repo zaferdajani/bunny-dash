@@ -92,11 +92,36 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     }
 
     // body points go to the game as numbers; if the game is still busy with the last ones, this look is skipped
+    // body points go to the game as numbers. While the game is busy with the last ones, new ones wait and go
+    // together in the next call: none is dropped, so the game sees every look at the right time.
     private var posePending = false
+    private var poseQueue: [String] = []
     private func sendPose(_ json: String) {
-        guard !posePending else { return }
+        poseQueue.append(json)
+        if poseQueue.count > 6 { poseQueue.removeFirst(poseQueue.count - 6) }
+        flushPose()
+    }
+    private func flushPose() {
+        guard !posePending, !poseQueue.isEmpty else { return }
         posePending = true
-        webView.evaluateJavaScript("window.__bdPose&&window.__bdPose(\(json))") { [weak self] _, _ in self?.posePending = false }
+        let batch = "[" + poseQueue.joined(separator: ",") + "]"
+        poseQueue.removeAll()
+        webView.evaluateJavaScript("window.__bdPose&&window.__bdPose(\(batch))") { [weak self] _, _ in
+            self?.posePending = false
+            self?.flushPose()
+        }
+    }
+    /// the tracking test: a file of body-point numbers the grown-up can send (no pictures in it)
+    private func share(name: String, text: String) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        guard (try? text.write(to: url, atomically: true, encoding: .utf8)) != nil else { return }
+        guard let host: UIViewController = phone ?? UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow?.rootViewController }).first else { return }
+        let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        vc.popoverPresentationController?.sourceView = host.view
+        vc.popoverPresentationController?.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+        var top: UIViewController = host
+        while let p = top.presentedViewController { top = p }
+        top.present(vc, animated: true)
     }
 
     func start() {
@@ -109,7 +134,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         }
     }
     func load() {
-        PoseCamera.shared.stop(); posePending = false
+        PoseCamera.shared.stop(); posePending = false; poseQueue.removeAll()
         webView.load(URLRequest(url: Hub.siteURL, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 25))
     }
 
@@ -197,6 +222,8 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
                 let js = String(data: d, encoding: .utf8) ?? "{}"
                 self?.webView.evaluateJavaScript("window.__bdCamReady&&window.__bdCamReady(\(ok ? "true" : "false"),\(js))", completionHandler: nil)
             }
+        case "share":
+            if let n = m["name"] as? String, let t = m["text"] as? String { share(name: n, text: t) }
         case "camStop":
             PoseCamera.shared.stop()
         case "camPreview":

@@ -116,7 +116,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         engineName = "apple-vision"
         #if canImport(MediaPipeTasksVision)
         mp = nil; mpFails = 0; mpLastTs = 0; mpTriedFull = false
-        for kind in ["lite", "full"] {
+        for kind in ["full", "lite"] {
             for gpu in [true, false] where mp == nil { _ = makeLandmarker(kind, gpu: gpu) }
             if mp != nil { break }
         }
@@ -138,9 +138,9 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         o.baseOptions.delegate = gpu ? .gpu : .cpu
         o.runningMode = .video
         o.numPoses = maxPeople
-        o.minPoseDetectionConfidence = 0.4
+        o.minPoseDetectionConfidence = 0.3     // children, a few metres away, living-room light
         o.minPosePresenceConfidence = 0.4
-        o.minTrackingConfidence = 0.4
+        o.minTrackingConfidence = 0.5
         guard let lm = try? PoseLandmarker(options: o) else { return false }
         mp = lm; mpKind = kind; mpGPU = gpu; mpFails = 0; mpLastTs = 0; times = []
         engineName = "mediapipe-\(kind)/" + (gpu ? "GPU" : "CPU")
@@ -183,9 +183,9 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private func tuneEngine() {
         guard mp != nil, times.count >= 60 else { return }
         let med = times.sorted()[times.count / 2]
-        if mpKind == "lite" && !mpTriedFull && med <= 14 { mpTriedFull = true; let g = mpGPU; if !makeLandmarker("full", gpu: g) { times = [] } }
-        else if mpKind == "full" && med > 28 { let g = mpGPU; if !makeLandmarker("lite", gpu: g) { times = [] } }
-        else { times.removeFirst(30) }
+        // once only: a phone that needs more than 30 ms a look with the full model moves to the light one and stays there
+        if mpKind == "full" && !mpTriedFull && med > 30 { mpTriedFull = true; let g = mpGPU; if !makeLandmarker("lite", gpu: g) { times = [] } }
+        else { mpTriedFull = true; times.removeFirst(30) }
     }
     #endif
 
@@ -208,7 +208,10 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
             case .landscapeRight: o = .landscapeRight
             default: return
             }
-            self.queue.async { if o != self.orientation { self.orientation = o; self.applyOrientation() } }
+            self.queue.async {
+                let want = self.flip180 ? PoseCamera.turned(o) : o
+                if want != self.orientation { self.orientation = want; self.applyOrientation() }
+            }
         }
         look()
         orientTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in look() }
@@ -257,7 +260,9 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         #if canImport(MediaPipeTasksVision)
         tuneEngine()
         #endif
-        var s = String(format: "{\"a\":%.4f,\"ms\":%d,\"m\":\"%@\",\"P\":[", Double(w) / Double(max(1, h)), ms, engineName)
+        uprightCheck(bodies)
+        let shot = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer)) * 1000   // when the camera took this frame
+        var s = String(format: "{\"a\":%.4f,\"ms\":%d,\"t\":%.1f,\"m\":\"%@\",\"P\":[", Double(w) / Double(max(1, h)), ms, shot.isFinite ? shot : 0, engineName)
         for (n, b) in bodies.enumerated() {
             if n > 0 { s += "," }
             s += "["
@@ -275,6 +280,27 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if frameN % 4 == 0 && (panelWanted || pageWants) { pictures(pb, bodies, page: pageWants) }
     }
 
+    /// if the picture reaches the tracker upside down (heads below hips), turn it the right way up and keep it so
+    private var upsideVotes = 0
+    private var flip180 = false
+    private func uprightCheck(_ bodies: [Body]) {
+        guard let b = bodies.first, b.v[0] > 0.5, b.v[23] > 0.5, b.v[24] > 0.5 else { return }
+        let headBelow = b.y[0] > (b.y[23] + b.y[24]) / 2
+        upsideVotes = max(-20, min(20, upsideVotes + (headBelow ? 1 : -1)))
+        if upsideVotes >= 15 {
+            upsideVotes = -20; flip180.toggle()
+            orientation = PoseCamera.turned(orientation); applyOrientation()
+            NSLog("BD camera: picture was upside down, turned")
+        }
+    }
+    static func turned(_ o: AVCaptureVideoOrientation) -> AVCaptureVideoOrientation {
+        switch o {
+        case .landscapeLeft: return .landscapeRight
+        case .landscapeRight: return .landscapeLeft
+        case .portrait: return .portraitUpsideDown
+        default: return .portrait
+        }
+    }
     private func body(from pts: [VNHumanBodyPoseObservation.JointName: VNRecognizedPoint]) -> Body? {
         func p(_ j: VNHumanBodyPoseObservation.JointName) -> (Double, Double, Double) {
             guard let q = pts[j], q.confidence > 0.05 else { return (0, 0, 0) }

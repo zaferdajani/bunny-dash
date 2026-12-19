@@ -26,6 +26,7 @@ import { Calm } from './games/calm.js';
 import { Numbers } from './games/numbers.js';
 import { Sensor } from './games/sensor.js';
 import { autopilot } from './engine/autopilot.js';
+import { HandCursor, TrackTest } from './engine/handcursor.js';
 
 const SCENES = { start: Start, hub: Hub, scan: Scan, parent: Parent, run: Run, copy: Copy, says: Copy, hskt: Sing, feel: Sing, dance: Dance, freeze: Dance,
   exercise: Exercise, party: Party, bubbles: Bubbles, words: Bubbles, numbers: Numbers, calm: Calm, sensor: Sensor };
@@ -51,6 +52,7 @@ class App {
     this.stage.onSwipe = d => this.scene && this.scene.swipe && this.scene.swipe(d);
     this.stage.onTap = p => this.scene && this.scene.tap && this.scene.tap(p);
     this.link.onMessage = m => this.message(m);
+    this.cursor = new HandCursor(this); this.test = new TrackTest(this);
   }
   // 'camera' | 'link' | 'sim' | 'none'
   inputKind() { return (this.source === 'tracker' || this.source === 'link' || (this.source === 'sim' && this.simAsCamera)) ? 'camera' : this.source; }
@@ -75,7 +77,7 @@ class App {
   onFrame(f, from) {
     if (from !== this.source) return;
     if (this.role === 'sensor') { this.link.send(packFrame(f)); this.lastFrame = f; return; }
-    this.lastFrame = f; this.players.frame(f);
+    this.lastFrame = f; this.players.frame(f); this.test.frame(f);
   }
   setPlayers(n) { settings.players = n; save(); this.players.setCount(n); if (this.sim && this.source === 'sim') { this.sim.setCount(n); this.players.resetCalibration(); } if (this.cast) this.cast.sync(); }
 
@@ -135,6 +137,8 @@ class App {
     st.begin(dt);
     if (this.scene) { if (!this.overlay) this.scene.update(dt); this.scene.draw(st.g, dt); }
     if (this.overlay) { this.overlay.update(dt); this.overlay.draw(st.g, dt); }
+    this.cursor.update(dt); this.cursor.draw(st.g);
+    this.test.update(dt); this.test.draw(st);
     this.sendUi();
     st.end();
     this.players.endFrame();

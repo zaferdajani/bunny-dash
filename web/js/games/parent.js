@@ -56,6 +56,7 @@ export class Parent {
       st.sprite('family', 960, 380, 220, { center: true });
     }
     if (st.button('p_back', t('back'), W - 310, 56, 170, 52, { color: COL.green, size: 24 })) app.closeOverlay();
+    if (app.inputKind() === 'camera' && st.button('p_test', t('trackTest'), 350, 56, 230, 52, { color: COL.orange || '#ff9f1c', size: 20 })) app.test.start();
     if (app.inputKind() === 'camera' && st.button('p_scan', t('rescan'), 150, 56, 190, 52, { color: COL.teal, size: 20 })) { app.closeOverlay(); app.goto('scan', { next: 'hub' }); }
   }
   async cam(want) { settings.cam = want; const app = this.app; if (app.tracker && app.source === 'tracker') { try { await app.tracker.openCamera(want); } catch (e) { console.warn(e); } } if (app.role === 'screen') app.link.send({ t: 'cam', want }); }

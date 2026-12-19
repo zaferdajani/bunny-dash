@@ -30,7 +30,7 @@ const TXT = {
   scanT: ['Room scan', 'فحص الغرفة'], scan1: ['Stand where I can see you, head to toes', 'وقّف وين بشوفك، من راسك لرجليك'], scanBack: ['Step back a little', 'ارجع لورا شوي'],
   scanLight: ['I need more light', 'بدّي ضو أكثر'], scanFound: ['I see', 'شايف'], p1: ['player', 'لاعب'], pn: ['players', 'لاعبين'],
   scanStill: ['Stand still…', 'اثبت…'], scanUp: ['Reach up high!', 'مدّ إيديك لفوق!'], scanHops: ['Three little jumps!', 'ثلاث نطّات صغار!'], scanSide: ['Step to the side… and back', 'خطوة عالجنب… وارجع'],
-  scanDone: ['Ready!', 'جاهزين!'], skip: ['Skip', 'تخطّي'], next: ['NEXT', 'التالي'], rescan: ['Scan again', 'افحص من جديد'], points: ['points', 'نقطة'],
+  scanDone: ['Ready!', 'جاهزين!'], skip: ['Skip', 'تخطّي'], next: ['NEXT', 'التالي'], rescan: ['Scan again', 'افحص من جديد'], trackTest: ['Tracking test', 'فحص الحركة'], points: ['points', 'نقطة'],
   // generic play
   JUMP: ['JUMP!', 'انط!'], DUCK: ['DUCK!', 'انزل!'], LEFT: ['LEFT!', 'شمال!'], RIGHT: ['RIGHT!', 'يمين!'], GO: ['GO!', 'يلّا!'], great: ['GREAT!', 'ممتاز!'], oops: ['OOPS!', 'أوبس!'],
   comeBack: ['Come back so I can see you!', 'ارجع حتى أشوفك!'], seeYou: ['Step back so I can see you!', 'ارجع لورا شوي، حتى أشوفك كلك!'],

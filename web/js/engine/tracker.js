@@ -148,7 +148,7 @@ export class NativeTracker {
     return new Promise((res, rej) => {
       const to = setTimeout(() => rej(new Error('camera timeout')), 20000);
       window.__bdCamReady = (ok, info) => { clearTimeout(to); if (ok) { Object.assign(this.cam, info || {}); if (info && info.model) this.model = info.model; res(); } else rej(new Error((info && info.error) || 'camera failed')); };
-      window.__bdPose = m => this.pose(m);
+      window.__bdPose = m => { const L = Array.isArray(m) ? m : [m]; this.sync(L[L.length - 1]); for (const x of L) this.pose(x); };
       window.__bdPreview = src => { const im = new Image(); im.onload = () => { this.preview = im; }; im.src = src; };
       if (!this.post({ t: 'camStart', want, max: this.maxPeople })) { clearTimeout(to); rej(new Error('no native camera')); }
     });
@@ -159,13 +159,22 @@ export class NativeTracker {
     this.on = true;
   }
   stop() { this.on = false; this.preview = null; this.post({ t: 'camStop' }); }
+  // camera time -> this page's clock. The newest frame of a delivery is the least late, so it sets the offset; the offset
+  // follows slowly (a late delivery is not mistaken for a slow camera) and jumps only after a real pause.
+  sync(m) {
+    if (!m || m.t == null) return;
+    const d = performance.now() - m.t;
+    if (this.off == null || d < this.off || d - this.off > 400) this.off = d; else this.off += (d - this.off) * 0.01;
+  }
   pose(m) {
     if (!this.on) return;
     if (m.m) this.model = m.m;
-    const t = performance.now(), f = unpackFrame(m);
+    const now = performance.now(), f = unpackFrame(m);
+    // the camera's own time for this frame, moved onto this page's clock: even spacing, so speeds (jumps) come out right
+    const t = (m.t != null && this.off != null) ? m.t + this.off : now;
     f.ts = t; f.w = this.cam.w; f.h = this.cam.h; f.model = this.model; if (m.d != null) this.dark = !!m.d;
     this.ms.push(m.ms || 0); if (this.ms.length > 60) this.ms.shift();
-    this.fpsT.push(t);
+    this.fpsT.push(now);
     for (const fn of this.listeners) fn(f);
   }
   // the scan screen asks for the small aiming picture only while it is showing it
