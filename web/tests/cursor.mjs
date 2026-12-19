@@ -43,3 +43,20 @@ for (let k = 0; k < 30; k++) {           // camera shoots every 33.3 ms; the pag
 const gaps = ts.slice(1).map((x, i) => x - ts[i]);
 assert(gaps.every(g => Math.abs(g - 33.3) < 3), 'even spacing kept: ' + gaps.map(g => g.toFixed(1)).join(' '));
 console.log('ok  native timing: bunched, late frames keep the camera\'s even 33 ms spacing');
+
+// two people: the pointer stays with the first who raised a hand; the second only gets a hint
+{
+  const { HandCursor } = await import('../js/engine/handcursor.js');
+  const mk = (dx, hand) => { const lm = person(hand); for (const p of lm) p.x += dx; return lm; };
+  const app2 = { source: 'tracker', sceneName: 'hub', overlay: null, players: { p: [{ lm: null, seenAt: -1e9 }], t: 0 }, stage: { prevButtons: [], remotePress: [] }, lastFrame: null };
+  const c = new HandCursor(app2);
+  const go = (sec, a, b) => { for (let i = 0; i < sec * 60; i++) { app2.lastFrame = { aspect: 16 / 9, people: [mk(-0.25, a), mk(0.25, b)] }; c.update(1 / 60); } };
+  go(2.5, null, null); assert.equal(c.stable, 2, 'two people counted'); assert(c.hint() && /raise/i.test(c.hint()), 'hint: raise a hand');
+  go(1, [.38, .33], null); const owner = c.ownerX; assert(owner != null && owner < 0.4, 'left person takes the pointer');
+  const x1 = c.x;
+  go(1, [.38, .30], [.38, .30]);   // the other person waves too
+  assert(Math.abs(c.ownerX - owner) < 0.05, 'pointer stays with the first person'); assert(c.others && /hand down/i.test(c.hint()), 'second person is told how it passes');
+  go(3.5, null, [.38, .30]);       // owner lowers the hand: after 2.5 s the second person can take it
+  assert(c.ownerX != null && c.ownerX > 0.6, 'pointer passes to the second person');
+  console.log('ok  two people: one owns the pointer, the other gets a hint, it passes when the first lowers the hand');
+}

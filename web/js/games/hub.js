@@ -45,6 +45,20 @@ export class Hub {
     const app = this.app, st = app.stage, n = app.players.n;
     st.cover('bg/meadow_day.jpg');
     g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(0, 0, W, H);
+    // the camera sees a different number of people than are playing: offer to match it
+    const seen = app.inputKind() === 'camera' && app.cursor ? app.cursor.stable : 0;
+    if (seen && seen !== n && this.asked !== seen + ':' + n && !this.breakMsg) {
+      const ar = settings.lang === 'ar', more = seen > n;
+            st.panel(W / 2 - 420, 190, 840, 330);
+      st.text(more ? (ar ? `شايف ${seen} أشخاص! بدكم تلعبوا مع بعض؟` : `I can see ${seen} people! Play together?`)
+                   : (ar ? `شايف ${seen === 1 ? 'لاعب واحد' : seen + ' لاعبين'}.` : `I can see ${seen === 1 ? 'one player' : seen + ' players'}.`), W / 2, 250, { size: 40, color: COL.purple, stroke: false, maxW: 780 });
+      st.text(more ? (ar ? 'كل واحد بياخذ شخصية، والألعاب اللي فيها 2-4 للعب سوا.' : 'Everyone gets their own character. Games marked 2-4 are made for playing together.')
+                   : (ar ? 'نغيّر عدد اللاعبين ليطابق؟' : 'Change the number of players to match?'), W / 2, 306, { size: 24, stroke: false, maxW: 760 });
+      const yes = more ? (ar ? `نلعب ${seen}` : `Play with ${seen}`) : (ar ? (seen === 1 ? 'لاعب واحد' : `${seen} لاعبين`) : (seen === 1 ? 'Just me' : `${seen} players`));
+      if (st.button('pc_yes', yes, W / 2 - 380, 380, 380, 96, { color: COL.green, size: 34 })) { app.setPlayers(seen); this.asked = seen + ':' + seen; A.sfx('pop'); }
+      if (st.button('pc_no', ar ? `خليه ${n}` : `Keep ${n}`, W / 2 + 20, 380, 360, 96, { color: '#b9c6d8', size: 30 })) { this.asked = seen + ':' + n; A.sfx('tick'); }
+      return;
+    }
     st.text(t('title'), 180, 50, { size: 54, color: COL.pink, sw: 12 });
     // who is playing
     st.text(t('players'), 452, 30, { size: 22, color: COL.ink });

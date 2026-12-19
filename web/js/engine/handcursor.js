@@ -15,33 +15,60 @@ export class HandCursor {
   constructor(app) {
     this.app = app; this.on = false; this.x = 640; this.y = 360; this.hand = -1; this.target = null; this.prog = 0;
     this.cool = 0; this.seen = 0; this.fade = 0; this.last = null;
+    this.ownerX = null; this.claimX = null; this.claimT = 0; this.lost = 0; this.down = 0; this.count = 0; this.others = false; this.cand = -1; this.candT = 0; this.stable = 0;
   }
   allowed(b) {
     if (!b || b.hold || NEVER.test(b.id)) return false;
     if (MENU.has(this.app.sceneName) || this.app.overlay) return true;
     return GAME_OK.test(b.id);
   }
-  // pick the person: the tracked player 1 if there is one, else the biggest person seen
-  person() {
-    const a = this.app, f = a.lastFrame;
-    if (!f || !f.people || !f.people.length) return null;
-    const pl = a.players && a.players.p[0];
-    if (pl && pl.lm && a.players.t - pl.seenAt < 400) return pl.lm;
-    let best = null, bs = 0;
-    for (const lm of f.people) { if (!lm[11] || !lm[23]) continue; const s = Math.abs((lm[23].y + lm[24].y) - (lm[11].y + lm[12].y)); if (s > bs) { bs = s; best = lm; } }
-    return best;
+  // one person owns the pointer. The first to raise a hand and keep it up for half a second takes it; it stays with
+  // that person (followed by where they stand) until they lower their hand for 2.5 s or leave. Others are ignored.
+  people() {
+    const f = this.app.lastFrame, out = [];
+    if (!f || !f.people) return out;
+    for (const lm of f.people) {
+      if (!(v(lm, 11) > 0.4 && v(lm, 12) > 0.4 && v(lm, 23) > 0.3)) continue;
+      const sy = (lm[11].y + lm[12].y) / 2, hy = (lm[23].y + lm[24].y) / 2, torso = Math.max(0.03, hy - sy);
+      const up = [15, 16].map(i => (v(lm, i) > 0.4 && lm[i].y < hy - torso * 0.35) ? lm[i].y : 9);
+      out.push({ lm, x: (lm[23].x + lm[24].x) / 2, sy, hy, torso, up, raised: up[0] < 9 || up[1] < 9 });
+    }
+    return out;
   }
   update(dt) {
     const a = this.app, src = a.source;
     this.cool = Math.max(0, this.cool - dt);
-    const lm = (src === 'tracker' || src === 'link') ? this.person() : null;
     const aspect = (a.lastFrame && a.lastFrame.aspect) || 16 / 9;
+    const list = (src === 'tracker' || src === 'link') ? this.people() : [];
+    this.count = list.length;
+    // how many players are really there: people much smaller than the nearest (far behind, on a poster) do not count;
+    // a new number has to hold for two seconds before the menu reacts to it
+    const big = list.reduce((m, p) => Math.max(m, p.torso), 0), n = list.filter(p => p.torso >= big * 0.45).length;
+    if (n !== this.cand) { this.cand = n; this.candT = 0; } else this.candT += dt;
+    if (this.candT > 2 && n > 0) this.stable = Math.min(4, n);
+    // keep following the owner by where they stand
+    let me = null;
+    if (this.ownerX != null) {
+      let best = 0.15; for (const p of list) { const d = Math.abs(p.x - this.ownerX); if (d < best) { best = d; me = p; } }
+      if (me) { this.ownerX = me.x; this.lost = 0; this.down = me.raised ? 0 : this.down + dt; }
+      else this.lost += dt;
+      if (this.lost > 1.5 || this.down > 2.5) { this.ownerX = null; me = null; this.hand = -1; }
+    }
+    if (this.ownerX == null) {   // nobody has it: the first raised hand held for half a second takes it
+      const r = list.filter(p => p.raised);
+      if (r.length) {
+        let c = r[0]; if (this.claimX != null) { const k = r.find(p => Math.abs(p.x - this.claimX) < 0.15); if (k) c = k; }
+        if (this.claimX == null || Math.abs(c.x - this.claimX) > 0.15) { this.claimX = c.x; this.claimT = 0; }
+        this.claimX = c.x; this.claimT += dt;
+        if (this.claimT > 0.5) { this.ownerX = c.x; me = c; this.lost = 0; this.down = 0; this.claimX = null; }
+      } else { this.claimX = null; this.claimT = 0; }
+    }
+    // somebody else is waving while the pointer is taken: tell them how it passes
+    this.others = !!me && list.some(p => p !== me && p.raised);
+
     let raw = null;
-    if (lm && v(lm, 11) > 0.4 && v(lm, 12) > 0.4 && v(lm, 23) > 0.3) {
-      const sx = (lm[11].x + lm[12].x) / 2, sy = (lm[11].y + lm[12].y) / 2, hy = (lm[23].y + lm[24].y) / 2;
-      const torso = Math.max(0.03, hy - sy);
-      // a hand counts when it is raised above the belly; the higher hand wins, and keeps the cursor until the other is clearly higher
-      const up = [15, 16].map(i => (v(lm, i) > 0.4 && lm[i].y < hy - torso * 0.35) ? lm[i].y : 9);
+    if (me && me.raised) {
+      const lm = me.lm, up = me.up, torso = me.torso, sx = (lm[11].x + lm[12].x) / 2, sy = me.sy;
       let h = this.hand;
       if (h < 0 || up[h] === 9 || up[1 - h] < up[h] - torso * 0.5) h = up[0] < up[1] ? 0 : (up[1] < 9 ? 1 : -1);
       if (h >= 0 && up[h] === 9) h = -1;
@@ -54,7 +81,7 @@ export class HandCursor {
         const ny = 0.5 + (py - (sy - torso * 0.45)) / (torso * 1.6);
         raw = [Math.max(0, Math.min(1, nx)) * 1280, Math.max(0, Math.min(1, ny)) * 720];
       }
-    } else this.hand = -1;
+    }
 
     if (raw) {
       this.seen = Math.min(1, this.seen + dt * 4);
@@ -77,7 +104,18 @@ export class HandCursor {
     }
     if (this.pressed) { this.pressed.t += dt; if (this.pressed.t > 0.5) this.pressed = null; }
   }
-  draw(g) {
+  // a line of help at the bottom, only on menus and only when more than one person is in view
+  hint() {
+    const menu = MENU.has(this.app.sceneName) || this.app.overlay;
+    if (!menu || (this.count || 0) < 2) return null;
+    const ar = settings.lang === 'ar';
+    if (this.others) return ar ? 'المؤشر مع لاعب واحد. لما ينزّل إيده، بتقدر تاخده.' : 'One player has the pointer. When they put their hand down, you can take it.';
+    if (this.ownerX == null) return ar ? 'شخص واحد يرفع إيده ليحرّك المؤشر.' : 'One person: raise your hand to move the pointer.';
+    return null;
+  }
+  draw(g, st) {
+    const h = this.hint();
+    if (h && st) { st.panel(240, 652, 800, 52, { fill: 'rgba(255,255,255,0.93)', border: '#5b3fd6' }); st.text(h, 640, 679, { size: 22, color: '#5b3fd6', stroke: false, maxW: 760 }); }
     if (!this.on || this.seen < 0.2) return;
     const x = this.x, y = this.y;
     g.save(); g.globalAlpha = this.seen;
