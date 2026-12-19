@@ -37,3 +37,6 @@ CC0 means public domain: free for any use, also commercial, with no credit requi
 Four of the music entries (exercise by heartade, running by TinyWorlds, dance by cynicmusic, family by
 owlishmedia) were re-checked on opengameart.org on 18 Dec 2026 and show CC0. The rest are as recorded when the
 files were first imported (`../love/assets/art/CREDITS.md`); re-check each page before a store release.
+
+- `assets/audio/music/hskt_en.m4a`: "Head, Shoulders, Knees and Toes" (traditional, public-domain words and tune), an original recording made for this game with ElevenLabs Music via Higgsfield (Dec 2026).
+- `assets/audio/voice/en`, `assets/audio/voice/ar`: spoken lines recorded for this game with ElevenLabs (voice "Pixie") via Higgsfield (Dec 2026).
