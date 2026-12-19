@@ -119,5 +119,16 @@ export class Scan {
       if (this.step === 'find') { P.resetCalibration(); this.set('still'); } else if (this.step === 'done') app.goto(this.next); else this.set(STEPS[STEPS.indexOf(this.step) + 1]);
     }
     if (st.button('back', '', 22, 18, 78, 70, { icon: 'home', color: COL.blue })) app.goto('hub');
+    // which camera: back wide (default), back, or the front (selfie) camera; one press goes to the next
+    if (app.source === 'tracker' && app.tracker) {
+      const CAMS = ['wide', 'back', 'front'], name = { wide: 'camWide', back: 'camBack', front: 'camFront' };
+      if (st.button('camsw', '📷 ' + t(name[settings.cam] || 'camWide'), 112, 18, 250, 70, { color: COL.teal, size: 24 })) {
+        settings.cam = CAMS[(CAMS.indexOf(settings.cam) + 1) % CAMS.length]; save();
+        app.tracker.openCamera(settings.cam).catch(e => console.warn(e));
+      }
+      // while the scan is on screen the app may zoom in to frame the players well; games then keep that framing fixed
+      if (app.tracker.native) app.tracker.autoZoom(true);
+    }
   }
+  exit() { const tr = this.app.tracker; if (tr && tr.native) tr.autoZoom(false); }
 }

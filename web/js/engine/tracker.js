@@ -177,6 +177,8 @@ export class NativeTracker {
     this.fpsT.push(now);
     for (const fn of this.listeners) fn(f);
   }
+  // auto framing: on during the scan only (zoom moves change body sizes, so a game never sees a zoom change)
+  autoZoom(on) { if (on !== this.az) { this.az = on; this.post({ t: 'autoZoom', on }); } }
   // the scan screen's camera box: the app shows its live camera and body lines exactly there (page points)
   box(x, y, w, h, st) {
     const r = st.cv.getBoundingClientRect(), s = st.scale;

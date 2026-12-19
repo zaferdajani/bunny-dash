@@ -253,6 +253,8 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
                 let js = String(data: d, encoding: .utf8) ?? "{}"
                 self?.webView.evaluateJavaScript("window.__bdCamReady&&window.__bdCamReady(\(ok ? "true" : "false"),\(js))", completionHandler: nil)
             }
+        case "autoZoom":
+            PoseCamera.shared.autoZoom = (m["on"] as? Bool) ?? false
         case "camBox":   // where the game draws its camera box (page points): the live camera goes exactly there
             let show = (m["show"] as? Bool) ?? false
             if show && !isOnTV, let x = m["x"] as? Double, let y = m["y"] as? Double, let w = m["w"] as? Double, let h = m["h"] as? Double {

@@ -42,6 +42,13 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     #endif
 
     var maxPeople = 4
+    /// auto framing (the scan screen turns it on): zoom in from the widest picture until the players fill it well,
+    /// always keeping a margin round everyone; zoom back out when someone gets near an edge. Games keep the zoom fixed.
+    /// On the back cameras the phone's lens group is used, so zooming moves across ultra-wide, wide and telephoto.
+    var autoZoom = false { didSet { if !autoZoom { frameT = 0 } } }
+    private var frameT: CFTimeInterval = 0
+    private var noOneSince: CFTimeInterval = 0
+    private weak var device: AVCaptureDevice?
     var panelWanted = false                      // the phone's own camera picture (TV mode)
     var pagePreviewUntil: CFTimeInterval = 0     // the small aiming picture inside the game (phone-only mode)
     /// body points as JSON, on the camera queue: {"a":aspect,"ms":n,"P":[[x,y,v × 33], …]}
@@ -75,14 +82,21 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
     private func configure(want: String) -> (Bool, [String: Any]) {
         let front = want == "front"
-        let types: [AVCaptureDevice.DeviceType] = front ? [.builtInWideAngleCamera]
-            : (want == "wide" ? [.builtInUltraWideCamera, .builtInWideAngleCamera] : [.builtInWideAngleCamera])
+        // back: the phone's lens group first (it switches lenses by itself as the zoom changes), then single lenses
+        let types: [AVCaptureDevice.DeviceType] = front ? [.builtInTrueDepthCamera, .builtInWideAngleCamera]
+            : [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInUltraWideCamera, .builtInWideAngleCamera]
         let found = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: front ? .front : .back).devices
         var picked: AVCaptureDevice?
         for t in types { if let d = found.first(where: { $0.deviceType == t }) { picked = d; break } }
         guard let device = picked ?? AVCaptureDevice.default(for: .video) else { return (false, ["error": "no camera"]) }
         guard let inp = try? AVCaptureDeviceInput(device: device) else { return (false, ["error": "camera busy"]) }
 
+        // front camera on phones that have Center Stage: let it keep the players framed by itself
+        if front, #available(iOS 14.5, *), device.formats.contains(where: { $0.isCenterStageSupported }) {
+            AVCaptureDevice.centerStageControlMode = .cooperative
+            AVCaptureDevice.isCenterStageEnabled = true
+        }
+        self.device = device
         session.automaticallyConfiguresApplicationAudioSession = false   // the camera must not take the game's sound away
         session.beginConfiguration()
         if let old = input { session.removeInput(old); input = nil }
@@ -105,6 +119,10 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         do {
             try device.lockForConfiguration()
             if let f = fmt { device.activeFormat = f; useFps = min(60, fps) }
+            // "back wide" starts on the widest lens; "back" starts on the main (1x) lens
+            let main = device.virtualDeviceSwitchOverVideoZoomFactors.first.map { CGFloat(truncating: $0) } ?? device.minAvailableVideoZoomFactor
+            let hasUltra = device.constituentDevices.contains { $0.deviceType == .builtInUltraWideCamera }
+            device.videoZoomFactor = (want == "back" && hasUltra) ? main : device.minAvailableVideoZoomFactor
             let fd = CMTime(value: 1, timescale: CMTimeScale(useFps.rounded()))
             device.activeVideoMinFrameDuration = fd; device.activeVideoMaxFrameDuration = fd
             // a short exposure, so a child in mid-jump is sharp, not a smear (the camera raises its gain instead)
@@ -304,6 +322,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         // no person is upside down in a living room: a figure found head-below-hips is a picture or a mistake, not a player
         bodies.removeAll { b in b.v[0] > 0.4 && b.v[23] > 0.4 && b.v[24] > 0.4 && b.y[0] > (b.y[23] + b.y[24]) / 2 }
         onBodies?(bodies.map { b in (0..<33).map { (b.x[$0], b.y[$0], b.v[$0]) } }, Double(w) / Double(max(1, h)))
+        if autoZoom { frame(bodies) }
         let shot = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer)) * 1000   // when the camera took this frame
         var s = String(format: "{\"a\":%.4f,\"ms\":%d,\"t\":%.1f,\"m\":\"%@\",\"P\":[", Double(w) / Double(max(1, h)), ms, shot.isFinite ? shot : 0, engineName)
         for (n, b) in bodies.enumerated() {
@@ -323,6 +342,34 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if frameN % 6 == 0 && (panelWanted || pageWants) { pictures(pb, bodies, page: pageWants) }   // about 10 small pictures a second
     }
 
+    /// auto framing, about twice a second: everyone's box should fill about 70% of the picture's height,
+    /// with at least 8% margin on every side. Zoom is round the middle of the picture, so an off-centre player
+    /// limits how far it can go in. Slow, smooth moves only; with nobody seen for 3 s it goes back to the widest.
+    private func frame(_ bodies: [Body]) {
+        guard let d = device, d.position == .back else { return }
+        let now = CACurrentMediaTime()
+        guard now - frameT > 0.5 else { return }
+        frameT = now
+        let zMin = d.minAvailableVideoZoomFactor, zMax = min(d.maxAvailableVideoZoomFactor, zMin * 6)
+        var z = d.videoZoomFactor
+        var x0 = 1.0, x1 = 0.0, y0 = 1.0, y1 = 0.0
+        for b in bodies { for i in 0..<33 where b.v[i] > 0.4 { x0 = min(x0, b.x[i]); x1 = max(x1, b.x[i]); y0 = min(y0, b.y[i]); y1 = max(y1, b.y[i]) } }
+        if bodies.isEmpty || x1 <= x0 {
+            if noOneSince == 0 { noOneSince = now }
+            if now - noOneSince > 3 { z = zMin }
+        } else {
+            noOneSince = 0
+            let h = y1 - y0; y0 -= h * 0.12; y1 += h * 0.04             // room above the head and below the feet
+            let m = 0.08
+            var k = 0.70 / max(0.05, y1 - y0)                              // grow until the players are 70% of the height
+            for e in [x0, x1, y0, y1] { let off = abs(e - 0.5); if off > 0.001 { k = min(k, (0.5 - m) / off) } }   // never past a margin
+            k = max(0.6, min(1.25, k))                                     // gentle steps
+            if k > 0.95 && k < 1.06 { return }                             // close enough: hold still
+            z = max(zMin, min(zMax, z * CGFloat(k)))
+        }
+        if abs(z - d.videoZoomFactor) < 0.02 { return }
+        do { try d.lockForConfiguration(); d.ramp(toVideoZoomFactor: z, withRate: 1.5); d.unlockForConfiguration() } catch { }
+    }
     /// if the picture reaches the tracker upside down (heads below hips), turn it the right way up and keep it so
     private var upsideVotes = 0
     private var flip180 = false
