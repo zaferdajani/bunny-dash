@@ -19,6 +19,12 @@ const VERSES = [
   { say: 'feel_calm', word: ['CALM', 'هادي'], move: 'down', col: COL.teal, icon: 'cloud', notes: [76, 72, 67] },
 ];
 const BPM = [90, 110, 132];
+// the sung English verse (an original recording of the traditional song, made for this game): when each of the 32 words
+// is sung, in seconds from the start of the clip, found by listening to the recording. Faster rounds play it faster.
+const SONG = { en: 'music/hskt_en.m4a' };
+const SONG_T = [0.6, 1.98, 2.88, 3.18, 3.58, 4.18, 4.6, 5.02, 5.8, 8.04, 8.7, 8.88, 9.42, 10.1, 10.36, 10.8,
+  11.32, 12.26, 12.9, 13.44, 14.26, 14.86, 15.54, 16.4, 18.24, 19.38, 20.22, 20.32, 20.84, 21.54, 21.74, 22.3];
+const SONG_END = 23.2, RATE = [1, 1.12, 1.24];
 const SAYKEY = { head: 'head', shoulders: 'shoulders', knees: 'knees', toes: 'toes', eyes: 'w_eyes', ears: 'w_ears', mouth: 'w_mouth', nose: 'w_nose' };
 const WCOL = { head: COL.pink, shoulders: COL.blue, knees: COL.green, toes: COL.orange, eyes: COL.purple, ears: COL.teal, mouth: COL.pink, nose: COL.orange };
 
@@ -29,18 +35,22 @@ export class Sing {
     A.playMusic(this.feel ? 'family' : null, 0.14);
     this.cast.bunnyShow('wave'); A.say(this.feel ? 'feel_intro' : 'song');
     this.rounds = this.feel ? 1 : (settings.level === 'little' ? 2 : 3);
+    this.songPath = !this.feel && SONG[lang.lang]; if (this.songPath) A.preloadClip(this.songPath);
   }
+  exit() { A.stopClip(); }
+  songTime() { return (A.now() - this.t0) * RATE[this.round]; }
   playable = true;
   // ---------- HSKT ----------
   beat() { return 60 / BPM[this.round]; }
   startWord(i) {
     this.wi = i; this.wt = 0; this.got = [false, false, false, false];
     const [w, beats] = HSKT[i]; this.wdur = beats * this.beat();
-    A.bell(HSKT_TUNE[i], Math.min(0.7, this.wdur * 1.1), 0.2); A.drum(i % 2 ? 'clap' : 'kick', 0.22);
+    if (this.sung) this.wdur = ((i + 1 < SONG_T.length ? SONG_T[i + 1] : SONG_END) - SONG_T[i]) / RATE[this.round];   // the singer sets the time
+    else { A.bell(HSKT_TUNE[i], Math.min(0.7, this.wdur * 1.1), 0.2); A.drum(i % 2 ? 'clap' : 'kick', 0.22); }
     const part = PART[w];
     if (part) { this.cast.bunnyShow(part === 'head' ? 'headw' : part === 'face' ? 'face' : part, 'w' + this.round + '_' + i);
       if (part === 'face' && this.cast.bunny.r && this.cast.bunny.r.poses[w]) this.cast.bunny.show(w, { token: 'w' + this.round + '_' + i });   // eyes, ears, mouth and nose each have their own place
-      if (this.round === 0 || this.wdur > 0.5) A.say(SAYKEY[w]); }
+      if (!this.sung && (this.round === 0 || this.wdur > 0.5)) A.say(SAYKEY[w]); }
   }
   want(i) {
     if (this.feel) { if (this.phase !== 'act' || this.done[i]) return null; const v = VERSES[this.vi], m = MOVES[v.move]; return m.reps ? { key: 'v' + this.vi, loop: v.move } : { key: 'v' + this.vi, move: m.check === 'duck' ? 'duck' : m.check, react: 0.5 }; }
@@ -52,20 +62,26 @@ export class Sing {
   assist() { const P = this.app.players; if (this.feel && this.phase === 'act') { for (let k = 0; k < P.n; k++) if (!this.done[k]) { this.done[k] = true; praise(this.app, this.cast, k, { voice: false }); } } }
   update(dt) {
     const app = this.app, P = app.players; this.cast.update(dt);
-    if (this.presence.update(dt)) return;
+    if (this.presence.update(dt)) { if (this.sung && this.phase === 'sing') { A.stopClip(); this.sung = false; this.phase = 'count'; this.pt = 0; this.ticks = 0; this.wi = -1; } return; }
     this.pt += dt;
     if (this.feel) return this.updateFeel(dt);
     if (this.phase === 'intro') { if (this.pt > 2.6) { this.phase = 'count'; this.pt = 0; this.ticks = 0; } return; }
+    // with the sung recording: start the verse, then each word begins when the singer sings it
+    if (this.phase === 'count' && this.songPath && A.hasClip(this.songPath) && !A.speaking()) {
+      if (!this.sung) { this.t0 = A.playClip(this.songPath, RATE[this.round]); this.sung = this.t0 != null; }
+      if (this.sung && this.songTime() >= SONG_T[0] - 0.12) { this.phase = 'sing'; this.startWord(0); }
+      if (this.sung) return;
+    }
     if (this.phase === 'count') { const b = this.beat(); if (this.pt >= this.ticks * b && this.ticks < 4) { A.drum('hat', 0.3); A.bell(72, 0.15, 0.12); this.ticks++; } if (this.pt >= 4 * b) { this.phase = 'sing'; this.startWord(0); } return; }
     if (this.phase === 'faster') { if (this.pt > 2.2) { this.phase = 'count'; this.pt = 0; this.ticks = 0; } return; }
     if (this.phase === 'sing') {
       this.wt += dt; const part = PART[HSKT[this.wi][0]];
       if (part) for (let k = 0; k < P.n; k++) { const pl = P.p[k]; if (!this.got[k] && pl.lm && pl.chk.test(part, pl.lm, pl.chk.size(pl.lm, P.t, pl.cls.base))) { this.got[k] = true; this.hits[k] = (this.hits[k] || 0) + 1; this.cast.cheer(k); A.sfx('star', 0.5); const a = this.cast.anchor[k]; if (a) app.stage.sparkle(a.top[0], a.top[1] + 40, 8); record('hskt', part, true); } }
-      if (this.wt >= this.wdur) {
+      if (this.sung ? (this.wi + 1 < SONG_T.length ? this.songTime() >= SONG_T[this.wi + 1] - 0.12 : this.songTime() >= SONG_END) : this.wt >= this.wdur) {
         if (part) for (let k = 0; k < P.n; k++) if (!this.got[k] && P.seen(k)) record('hskt', part, false);
         if (this.wi % 8 === 7) { for (let k = 0; k < P.n; k++) if ((this.hits[k] || 0) >= 3) praise(app, this.cast, k, { quiet: true, voice: false }); this.hits = []; }
         if (this.wi + 1 < HSKT.length) this.startWord(this.wi + 1);
-        else if (this.round + 1 < this.rounds) { this.round++; this.phase = 'faster'; this.pt = 0; this.wi = -1; this.cast.bunnyShow('clap'); A.say('faster'); }
+        else if (this.round + 1 < this.rounds) { this.sung = false; this.round++; this.phase = 'faster'; this.pt = 0; this.wi = -1; this.cast.bunnyShow('clap'); A.say('faster'); }
         else { this.phase = 'end'; this.ended = true; this.cast.bunnyShow('dance'); A.sfx('party'); A.say('i_did'); app.stage.confetti(W / 2, 240, 70); }
       }
     }
