@@ -248,7 +248,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         case "camStop":
             PoseCamera.shared.stop()
         case "camPreview":
-            PoseCamera.shared.pagePreviewUntil = CACurrentMediaTime() + 1.2
+            PoseCamera.shared.pagePreviewUntil = CACurrentMediaTime() + 0.6
         case "page":
             applyMode()
             phone?.pageChanged((m["page"] as? String) ?? "")

@@ -84,7 +84,10 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         if let old = input { session.removeInput(old); input = nil }
         guard session.canAddInput(inp) else { session.commitConfiguration(); return (false, ["error": "camera refused"]) }
         session.addInput(inp); input = inp
-        if session.canSetSessionPreset(.hd1280x720) { session.sessionPreset = .hd1280x720 }
+        // the whole sensor (4:3, so heads and feet are not cut off), at 60 frames a second where the lens can
+        let (fmt, fps) = PoseCamera.bestFormat(device)
+        if fmt != nil, session.canSetSessionPreset(.inputPriority) { session.sessionPreset = .inputPriority }
+        else if session.canSetSessionPreset(.hd1280x720) { session.sessionPreset = .hd1280x720 }
         if !session.outputs.contains(output) {
             output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA)]
             output.alwaysDiscardsLateVideoFrames = true
@@ -94,17 +97,48 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         session.commitConfiguration()
         applyOrientation()
 
-        do {   // a dim living room: let the camera brighten itself
+        var useFps = 30.0
+        do {
             try device.lockForConfiguration()
-            if device.isLowLightBoostSupported { device.automaticallyEnablesLowLightBoostWhenAvailable = true }
+            if let f = fmt { device.activeFormat = f; useFps = min(60, fps) }
+            let fd = CMTime(value: 1, timescale: CMTimeScale(useFps.rounded()))
+            device.activeVideoMinFrameDuration = fd; device.activeVideoMaxFrameDuration = fd
+            // a short exposure, so a child in mid-jump is sharp, not a smear (the camera raises its gain instead)
+            if device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+                let f = device.activeFormat, want = CMTime(value: 1, timescale: 100)
+                device.activeMaxExposureDuration = CMTimeMaximum(f.minExposureDuration, CMTimeMinimum(want, f.maxExposureDuration))
+            }
+            if device.isLowLightBoostSupported { device.automaticallyEnablesLowLightBoostWhenAvailable = false }
             device.unlockForConfiguration()
         } catch { }
 
         lrVotes = 0; lrLocked = false; lrSwap = false; frameN = 0; times = []
         startEngine()
         let landscape = orientation == .landscapeLeft || orientation == .landscapeRight
-        return (true, ["w": landscape ? 1280 : 720, "h": landscape ? 720 : 1280, "how": "app camera: " + device.localizedName,
+        let dim = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+        let big = Int(max(dim.width, dim.height)), small = Int(min(dim.width, dim.height))
+        return (true, ["w": landscape ? big : small, "h": landscape ? small : big, "how": "app camera: \(device.localizedName) · \(big)×\(small) · \(Int(useFps)) fps",
                        "label": device.localizedName, "facing": front ? "user" : "environment", "model": engineName])
+    }
+
+    /// 4:3 first (the full sensor height), then 60 fps, then the smallest such picture (less work per look)
+    static func bestFormat(_ d: AVCaptureDevice) -> (AVCaptureDevice.Format?, Double) {
+        var best: AVCaptureDevice.Format?, bestScore = -1.0, bestFps = 30.0
+        for f in d.formats {
+            let dim = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+            let w = Double(dim.width), h = Double(dim.height)
+            guard w >= 960, w <= 2016, h > 0 else { continue }
+            let sub = CMFormatDescriptionGetMediaSubType(f.formatDescription)
+            guard sub == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange || sub == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange else { continue }
+            let fps = f.videoSupportedFrameRateRanges.map { $0.maxFrameRate }.max() ?? 0
+            guard fps >= 29 else { continue }
+            let four3 = abs(w / h - 4.0 / 3.0) < 0.03
+            var score = (four3 ? 1000.0 : 0) + (fps >= 59 ? 500 : 0) - w * 0.1
+            if f.isVideoBinned { score += 40 }      // binned pictures are brighter and less noisy indoors
+            if score > bestScore { bestScore = score; best = f; bestFps = fps }
+        }
+        return (best, bestFps)
     }
 
     // MARK: MediaPipe
@@ -279,7 +313,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
 
         frameN += 1
         let pageWants = t0 < pagePreviewUntil
-        if frameN % 4 == 0 && (panelWanted || pageWants) { pictures(pb, bodies, page: pageWants) }
+        if frameN % 3 == 0 && (panelWanted || pageWants) { pictures(pb, bodies, page: pageWants) }   // about 15-20 pictures a second
     }
 
     /// if the picture reaches the tracker upside down (heads below hips), turn it the right way up and keep it so
@@ -351,7 +385,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     // MARK: small pictures (they never leave the phone)
     private func pictures(_ pb: CVPixelBuffer, _ bodies: [Body], page: Bool) {
         let src = CIImage(cvPixelBuffer: pb)
-        let k = 320 / max(1, src.extent.width)
+        let k = 360 / max(1, src.extent.width)
         let small = src.transformed(by: CGAffineTransform(scaleX: k, y: k))
         guard let cg = ci.createCGImage(small, from: small.extent) else { return }
         let plain = UIImage(cgImage: cg)

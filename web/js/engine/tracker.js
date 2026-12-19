@@ -178,7 +178,7 @@ export class NativeTracker {
     for (const fn of this.listeners) fn(f);
   }
   // the scan screen asks for the small aiming picture only while it is showing it
-  picture() { const t = performance.now(); if (t - this.pvT > 400) { this.pvT = t; this.post({ t: 'camPreview' }); } return this.preview; }
+  picture() { const t = performance.now(); if (t - this.pvT > 250) { this.pvT = t; this.post({ t: 'camPreview' }); } return this.preview; }
 }
 
 export function fullBody(lm) {
