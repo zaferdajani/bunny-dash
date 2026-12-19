@@ -1,5 +1,6 @@
 // English / Arabic (Jordanian wording) text: on-screen strings (TXT) and every spoken line (SAY).
 // Spoken lines are written from the child's side where they model speech ("I feel happy!"), short, one idea each.
+import { SAY_AR } from './say_ar.js';
 export const state = { lang: 'en' };
 export const rtl = () => state.lang === 'ar';
 export const setLang = l => { state.lang = l === 'ar' ? 'ar' : 'en'; document.documentElement.lang = state.lang; };
@@ -127,3 +128,5 @@ for (const q of QUESTIONS) {
   // the answer modelled back as a whole sentence: "I can eat the apple!"
   for (const a of q.a) { const n = NOUNS.find(x => x[0] === a); SAY[`a_${q.key}_${a}`] = [`${q.say[0]} ${n[1].toLowerCase()}!`, `${q.say[1]} ${n[2]}!`]; }
 }
+// the vowelled Arabic is what is shown and what is said
+for (const k in SAY_AR) if (SAY[k]) SAY[k][1] = SAY_AR[k];
