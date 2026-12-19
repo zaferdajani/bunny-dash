@@ -1,0 +1,4 @@
+{ "name": "Bunny Dash: Move & Play", "short_name": "Bunny Dash", "description": "Body-controlled movement games for children. The phone camera is the scanner, the TV is the game.",
+  "start_url": "index.html", "scope": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#bfe6ff", "theme_color": "#ff70a1", "lang": "en", "dir": "auto",
+  "categories": ["kids", "education", "games", "health"],
+  "icons": [ { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }, { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" } ] }
