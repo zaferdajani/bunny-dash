@@ -2,13 +2,13 @@
 //   solo    - this device is the camera AND the game screen (mirror it to the TV, or let the native shell put it there)
 //   screen  - the TV: game only; body points arrive from a phone       (index.html?tv=1  or  tv.html)
 //   sensor  - the phone: camera + remote for a TV running "screen"     (chosen on the start page)
-import { Stage, W, H, preload } from './render/stage.js';
+import { Stage, W, H, COL, preload } from './render/stage.js';
 import { Players } from './engine/players.js';
 import { Tracker, NativeTracker, packFrame, unpackFrame } from './engine/tracker.js';
 import { Sim } from './engine/sim.js';
 import { Link, newCode } from './engine/link.js';
 import { settings, save, addTime, saveProgress, record } from './core/settings.js';
-import { setLang } from './core/i18n.js';
+import { setLang, t } from './core/i18n.js';
 import * as A from './core/audio.js';
 import { loadRig } from './render/cutout.js';
 import { Start } from './games/start.js';
@@ -138,6 +138,13 @@ class App {
     st.begin(dt);
     if (this.scene) { if (!this.overlay) this.scene.update(dt); this.scene.draw(st.g, dt); }
     if (this.overlay) { this.overlay.update(dt); this.overlay.draw(st.g, dt); }
+    if (this.role === 'screen' && this.sceneName !== 'start' && this.link.state !== 'open' && this.link.code) {
+      const x = W - 262, y = H - 150;   // bottom-right corner: free on every screen
+      st.panel(x, y, 250, 138, { r: 22, fill: 'rgba(255,246,216,0.96)', border: COL.orange });
+      st.text(t('phoneOff2'), x + 125, y + 24, { size: 19, stroke: false, color: COL.ink, maxW: 230 });
+      st.text(this.link.code, x + 125, y + 60, { size: 40, stroke: false, color: COL.orange, ar: false });
+      if (st.button('tvcode', t('showCode'), x + 15, y + 86, 220, 44, { color: COL.orange, size: 20 })) this.goto('start');
+    }
     this.cursor.update(dt); this.cursor.draw(st.g, st);
     this.test.update(dt); this.test.draw(st);
     this.sendUi();
