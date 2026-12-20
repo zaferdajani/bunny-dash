@@ -3,6 +3,9 @@ name: Android app
 # Builds a debug APK of the new game (web/ wrapped with Capacitor). Run it by hand: Actions -> Android app -> Run workflow.
 on:
   workflow_dispatch:
+  push:
+    branches: [native-ios]
+    paths: ['native/**', 'web/**', '.github/workflows/android.yml']
 
 permissions:
   contents: write
@@ -30,6 +33,30 @@ jobs:
           # landscape, like a TV
           sed -i 's#android:name=".MainActivity"#android:name=".MainActivity" android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
           grep -n "CAMERA\|sensorLandscape" android/app/src/main/AndroidManifest.xml
+          # the phone's own camera and body tracking (CameraX + MediaPipe) and the TV screen: our plugin
+          J=android/app/src/main/java/com/zaferdajani/bunnydash
+          cp android-src/BDCameraPlugin.java $J/
+          cat > $J/MainActivity.java <<'JAVA'
+          package com.zaferdajani.bunnydash;
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+          public class MainActivity extends BridgeActivity {
+              @Override public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(BDCameraPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
+          sed -i 's/^          //' $J/MainActivity.java
+          # libraries: CameraX and Google MediaPipe (on-device body tracking)
+          sed -i '0,/dependencies {/s//dependencies {\n    implementation "androidx.camera:camera-core:1.4.1"\n    implementation "androidx.camera:camera-camera2:1.4.1"\n    implementation "androidx.camera:camera-lifecycle:1.4.1"\n    implementation "androidx.camera:camera-view:1.4.1"\n    implementation "com.google.mediapipe:tasks-vision:0.10.20"/' android/app/build.gradle
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' android/variables.gradle
+          printf '\nandroid { androidResources { noCompress += ["task"] } }\n' >> android/app/build.gradle
+          # the tracking models inside the app
+          mkdir -p android/app/src/main/assets
+          cp www/vendor/models/pose_landmarker_*.task android/app/src/main/assets/
+          ls -la android/app/src/main/assets $J
+          grep -n "camera-core\|tasks-vision" android/app/build.gradle; grep -n minSdk android/variables.gradle
       - name: Build the APK
         working-directory: native/android
         run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
@@ -43,4 +70,4 @@ jobs:
           TAG="android-v2.0.${{ github.run_number }}"
           gh release create "$TAG" BunnyDash-debug.apk --target "${{ github.sha }}" --latest=false \
             --title "Bunny Dash Android app (build ${{ github.run_number }})" \
-            --notes "Debug build of the new game (web/ wrapped with Capacitor). Open the file on an Android phone, tablet or TV box and allow installing from this source. Not yet tested on a device."
+            --notes "Native Android app: the game inside the app, the phone's own camera and body tracking (MediaPipe), the game on the TV by screen mirroring (Miracast / Smart View / Cast screen) or HDMI. Open the file on an Android phone and allow installing from this source."

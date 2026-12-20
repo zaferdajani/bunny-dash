@@ -59,7 +59,8 @@ class App {
 
   async startCamera() {
     if (this.tracker && this.tracker.on) return true;
-    this.tracker = this.tracker || ((window.BDNative && window.BDNative.camera) ? new NativeTracker() : new Tracker(this.video));   // inside the app: the phone's own camera and tracking
+    const nativeCam = (window.BDNative && window.BDNative.camera) || !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BDCamera);
+      this.tracker = this.tracker || (nativeCam ? new NativeTracker() : new Tracker(this.video));   // inside the app: the phone's own camera and tracking
     this.tracker.maxPeople = 4;
     if (!this.trackerHooked) { this.trackerHooked = true; this.tracker.onFrame(f => this.onFrame(f, 'tracker')); }
     await this.tracker.start(settings.cam);
