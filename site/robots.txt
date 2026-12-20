@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://zaferdajani.github.io/bunny-dash/site/sitemap.xml

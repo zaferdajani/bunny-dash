@@ -31,6 +31,10 @@ export class Sensor {
       const nice = { back: '⌂', gear: '⚙', did: '👍', scan: t('scanBtn'), skip: t('skip'), again: t('again'), home2: t('home') }[id] || label || (id.startsWith('g_') ? t(id) : id);
       if (st.button('r_' + id, nice, x, y, bw, bh, { color: id === 'did' ? COL.yellow : id.startsWith('g_') ? COL.pink : COL.blue, size: cols === 3 ? 17 : 22, r: 18, textColor: id === 'did' ? COL.ink : '#fff' })) this.press(id);
     });
+    if (!ok && ['lost', 'notfound', 'error'].includes(s)) {
+      if (st.button('s_retry', t('tryAgain'), 40, 476, 340, 60, { color: COL.green, size: 24 })) { app.link.close(); app.link.join(this.code); }
+      if (st.button('s_newcode', t('newCode'), 420, 476, 340, 60, { color: COL.blue, size: 24 })) { app.link.close(); app.stopCamera(); app.role = 'solo'; app.goto('start', { step: 'code' }); }
+    }
     if (st.button('s_quit', '✕', W - 90, H - 86, 70, 66, { color: COL.red, size: 34, hold: 0.8 })) { app.link.close(); app.stopCamera(); app.role = 'solo'; app.goto('start'); }
   }
 }

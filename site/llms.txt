@@ -1,0 +1,32 @@
+# Bunny Dash
+
+> Bunny Dash turns your phone into a body scanner and your TV into the game. Thirteen movement games for kids: run, dance, sing, count and read. No console, no controller. English and Arabic. Camera pictures never leave the phone.
+
+Bunny Dash is a camera-based movement game for children. A phone stands facing the players and tracks their bodies on the phone itself (up to 4 players); the TV shows the game. Children's characters copy their moves.
+
+## Key facts
+- Platforms: iPhone/iPad app (App Store coming soon), Android app, web browser, and smart TVs via browser, AirPlay, Miracast, HDMI or Chromecast.
+- Players: 1 to 4. Languages: English and Jordanian Arabic (voice and text).
+- Privacy: camera pictures never leave the phone; only body-point numbers go to the TV. No accounts, ads or analytics.
+- Design: never a fail; every instruction is shown, spoken and written; suitable for early readers and for autistic and hyperlexic children.
+- Connecting a TV: open https://zaferdajani.github.io/bunny-dash/site/ on the TV, press "Connect TV", type the 4-digit number in the phone app under "Play on a TV". If the phone drops, the TV keeps showing its number; tap "Try again" on the phone.
+
+## Games
+- Bunny Run: jump, duck, step
+- Copy the Bunny: do it like Bunny
+- Bunny Says: listen, read, do
+- Bubble Pop: reach and pop
+- Word Catch: read it, find it
+- Number Hop: jump, clap, stomp, count
+- Head & Toes Song: sing and touch
+- Feelings Song: sing how I feel
+- Dance Party: copy the dance
+- Freeze Dance: dance… and stop!
+- Exercise: count to ten
+- Play Together: 2–4 players
+- Calm Corner: slow and soft
+
+## Pages
+- [English](https://zaferdajani.github.io/bunny-dash/site/)
+- [العربية](https://zaferdajani.github.io/bunny-dash/site/ar.html)
+- [Android app](https://github.com/zaferdajani/bunny-dash/releases/download/android-v2.0.12/BunnyDash-debug.apk)

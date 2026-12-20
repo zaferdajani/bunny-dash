@@ -9,11 +9,14 @@ import * as A from '../core/audio.js';
 
 export class Start {
   constructor(app, o) {
-    this.app = app; this.bunny = new Character('bunny'); this.step = A.audioState.unlocked && !o.fresh ? 'menu' : 'tap'; this.msg = ''; this.code = ''; this.busy = false; this.t = 0;
+    this.app = app; this.bunny = new Character('bunny'); this.step = A.audioState.unlocked && !o.fresh ? (o.step === 'code' ? 'code' : 'menu') : 'tap'; this.msg = ''; this.code = ''; this.busy = false; this.t = 0;
     if (app.role === 'screen') {
-      this.step = 'tv'; this.tvCode = (app.q.get('tv') || '').match(/^\d{4}$/) ? app.q.get('tv') : newCode();
+      this.step = 'tv';
+      const again = app.link.role === 'screen' && app.link.code && app.link.state !== 'off';   // back on the code screen: same number, still listening
+      this.tvCode = again ? app.link.code : (app.q.get('tv') || '').match(/^\d{4}$/) ? app.q.get('tv') : newCode();
       app.link.onState = s => { if (s === 'taken') { this.tvCode = newCode(); app.link.close(); app.link.host(this.tvCode); } if (s === 'open') { A.say('tv_ok'); } };
-      app.link.host(this.tvCode);
+      if (!again) app.link.host(this.tvCode);
+      if (o.code === 'fresh' && again) { this.tvCode = newCode(); app.link.close(); app.link.host(this.tvCode); }
     }
     if (app.demo) { this.step = 'menu'; }
   }
@@ -78,6 +81,7 @@ export class Start {
       st.text(ok ? t('tvOk') : t('tvWait'), cx, 512, { size: 34, color: ok ? COL.green : COL.ink, stroke: false, alpha: ok ? 1 : 0.6 + 0.4 * Math.sin(this.t * 3) });
       if (!A.audioState.unlocked) st.text(t('soundOn'), cx, 566, { size: 24, color: COL.purple, stroke: false });
       if (st.button('tvnocam', t('noCam'), cx - 200, 636, 400, 64, { color: COL.orange, size: 24 })) { A.unlock(); this.noCamera(false); }
+      if (st.button('tvnew', t('newCode'), cx + 360, 560, 200, 60, { color: COL.purple, size: 22 })) app.goto('start', { code: 'fresh' });
     }
   }
   key(k) { if (k === 'Enter' && this.step === 'tv') A.unlock(); if (this.step === 'code' && /^\d$/.test(k) && this.code.length < 4) this.code += k; }

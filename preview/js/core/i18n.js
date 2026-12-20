@@ -25,6 +25,9 @@ const TXT = {
   noCam: ['PLAY WITHOUT CAMERA', 'العب بدون كاميرا'], noCamSub: ['touch, keys or TV remote', 'لمس أو أزرار'], demo: ['WATCH A DEMO', 'شاهد عرض'],
   privacy: ['The camera picture never leaves this device. Only body-point numbers go to the TV.', 'صورة الكاميرا لا تغادر هذا الجهاز. فقط أرقام نقاط الجسم تذهب للتلفزيون.'],
   loading: ['Getting ready…', 'نجهّز…'], camFail: ['I can’t open the camera. Play with touch!', 'ما قدرت أفتح الكاميرا. العب باللمس!'],
+  phoneOff: ['Phone not connected. On the phone, tap Play on a TV and type', 'الهاتف مش موصول. على الهاتف اضغط العب على التلفزيون واكتب'],
+  phoneOff2: ['Phone not connected · code', 'الهاتف مش موصول · الرقم'],
+  showCode: ['Connect phone', 'وصّل الهاتف'], newCode: ['New number', 'رقم جديد'], tryAgain: ['Try again', 'جرّب مرة كمان'],
   tvCode: ['On the phone, open this page and type:', 'على الهاتف افتح هذه الصفحة واكتب:'], tvWait: ['Waiting for the phone…', 'ننتظر الهاتف…'], tvOk: ['Phone connected!', 'الهاتف متصل!'],
   soundOn: ['Press OK for sound', 'اضغط OK للصوت'],
   // scan + calibration

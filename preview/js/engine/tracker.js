@@ -143,7 +143,11 @@ export class NativeTracker {
   onFrame(fn) { this.listeners.push(fn); }
   fps() { const t = performance.now(); this.fpsT = this.fpsT.filter(x => t - x < 1000); return this.fpsT.length; }
   medianMs() { if (!this.ms.length) return 0; const s = [...this.ms].sort((a, b) => a - b); return s[s.length >> 1]; }
-  post(m) { try { window.webkit.messageHandlers.bd.postMessage(m); return true; } catch (e) { try { window.BDAndroid.post(JSON.stringify(m)); return true; } catch (e2) { return false; } } }
+  post(m) {
+    try { window.webkit.messageHandlers.bd.postMessage(m); return true; } catch (e) { /* not the iPhone app */ }
+    try { const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BDCamera; if (P) { P.post({ msg: JSON.stringify(m) }); return true; } } catch (e) { /* not the Android app */ }
+    return false;
+  }
   openCamera(want = 'wide') {
     return new Promise((res, rej) => {
       const to = setTimeout(() => rej(new Error('camera timeout')), 20000);
