@@ -42,7 +42,7 @@ class App {
     for (let i = 0; i < 4; i++) { const h = settings.hop && settings.hop['p' + i]; if (h && h.thresh) { this.players.p[i].cls.hopThresh = h.thresh; this.players.p[i].cls.hopVel = h.vel; } }
     this.showFps = /[?&]fps/.test(location.search);
     this.tracker = null; this.sim = null; this.link = new Link(); this.source = 'none';
-    this.role = q.has('tv') ? 'screen' : 'solo';
+    this.role = (q.has('tv') || (window.BDNative && window.BDNative.cast)) ? 'screen' : 'solo';   // cast.html runs on a Chromecast TV
     this.native = q.get('app') || (window.BDNative ? 'native' : null);
     this.onTV = false; this.scene = null; this.sceneName = ''; this.overlay = null; this.gameId = ''; this.sessionSec = 0; this.breakDue = false;
     this.demo = q.has('demo'); this.lastUi = '';
