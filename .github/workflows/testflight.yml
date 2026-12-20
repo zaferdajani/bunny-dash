@@ -1,0 +1,176 @@
+name: iPhone app → TestFlight
+
+# Builds the signed Bunny Dash iPhone app on GitHub's cloud Mac and uploads it to TestFlight, then hands it to
+# the internal testers. No Mac needed on the owner's side. Run it by hand: Actions → "iPhone app → TestFlight"
+# → Run workflow → pick the branch (native-ios or main).
+#
+# Signing is the same proven setup as TeamManager's and OneClick Convert's: Xcode's cloud-managed certificates
+# + an App Store Connect API key. The key belongs to the Apple team, not to one app, so the same key works here.
+#
+# Needs four repository secrets (Settings → Secrets and variables → Actions), same names as TeamManager:
+#   APPLE_TEAM_ID      the 10-character Team ID (developer.apple.com → Membership)
+#   ASC_KEY_ID         App Store Connect API key ID (ADMIN role)
+#   ASC_ISSUER_ID      App Store Connect issuer ID
+#   ASC_PRIVATE_KEY    the full text of the AuthKey_XXXX.p8 file
+# The app record for bundle id com.zaferdajani.bunnydash must exist in App Store Connect
+# (Apps → + → New App) before the first upload. The team already has a registered iPhone.
+#
+# The build number is the run number of this workflow, so every run uploads a new build.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check the four Apple secrets are set
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          missing=""
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY; do
+            [ -z "${!v}" ] && missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (see the top of testflight.yml)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Make the Xcode project
+        working-directory: ios
+        run: |
+          ./prepare-web.sh
+          brew install xcodegen
+          xcodegen generate
+          # Apple asks about encryption on every build unless the app says it uses only standard encryption (HTTPS).
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" BunnyDash/Info.plist 2>/dev/null \
+            || /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" BunnyDash/Info.plist
+          xcodebuild -version
+
+      - name: Install the App Store Connect API key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      # Each run makes a new development certificate on a fresh Mac; Apple stops at about ten per team, and this
+      # team shares that limit with TeamManager and OneClick Convert. Removes only "Created via API" development
+      # certificates; never fails the build.
+      - name: Clear development certificates left by earlier builds
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: node tools/asc/asc-clear-ci-dev-certs.mjs
+
+      - name: Archive (signed, Release)
+        working-directory: ios
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project BunnyDash.xcodeproj \
+            -scheme BunnyDash \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/BunnyDash.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" > "$RUNNER_TEMP/archive.log" 2>&1 \
+            || { grep -n "error" "$RUNNER_TEMP/archive.log" | head -60; tail -60 "$RUNNER_TEMP/archive.log"; exit 1; }
+          tail -10 "$RUNNER_TEMP/archive.log"
+
+      - name: Export and upload to TestFlight
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/BunnyDash.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -40
+          echo "Uploaded build ${{ github.run_number }} to App Store Connect. It appears in TestFlight after Apple finishes processing (usually 10–30 minutes)."
+
+      - name: Remove the API key from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+
+  # Waits for Apple to finish processing, then adds the build to every tester group (internal testers need no
+  # Apple review). Linux: waiting is cheap here.
+  testers:
+    needs: testflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Hand the build to testers
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          BUNDLE_ID: com.zaferdajani.bunnydash
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$ASC_KEY_PATH"
+          chmod 600 "$ASC_KEY_PATH"
+          node tools/asc/asc-distribute-build.mjs
+          rm -f "$ASC_KEY_PATH"
