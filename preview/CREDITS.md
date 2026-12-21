@@ -40,3 +40,8 @@ files were first imported (`../love/assets/art/CREDITS.md`); re-check each page 
 
 - `assets/audio/music/hskt_en.m4a`: "Head, Shoulders, Knees and Toes" (traditional, public-domain words and tune), an original recording made for this game with ElevenLabs Music via Higgsfield (Dec 2026).
 - `assets/audio/voice/en`, `assets/audio/voice/ar`: spoken lines recorded for this game with ElevenLabs (voice "Pixie") via Higgsfield (Dec 2026).
+
+## Arabic songs
+Ten original Arabic children's songs (لمّا تِفرَح، إصبعك الزغير، يلا نمشي، راسي، يَم يَم، وجهي، نعِدّ، يلا زقّف، بطني جوعان، يلا نرسم),
+studio-recorded in Jordan and owned by Dr. Zafer Dajani, used in this game with his permission. Each in three versions:
+with music, duf only, and voice only. Not licensed for reuse outside Bunny Dash.

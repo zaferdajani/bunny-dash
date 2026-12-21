@@ -18,6 +18,7 @@ import { Parent } from './games/parent.js';
 import { Run } from './games/run.js';
 import { Copy } from './games/copy.js';
 import { Sing } from './games/sing.js';
+import { Songs } from './games/songs.js';
 import { Dance } from './games/dance.js';
 import { Exercise } from './games/exercise.js';
 import { Party } from './games/party.js';
@@ -28,7 +29,7 @@ import { Sensor } from './games/sensor.js';
 import { autopilot } from './engine/autopilot.js';
 import { HandCursor, TrackTest } from './engine/handcursor.js';
 
-const SCENES = { start: Start, hub: Hub, scan: Scan, parent: Parent, run: Run, copy: Copy, says: Copy, hskt: Sing, feel: Sing, dance: Dance, freeze: Dance,
+const SCENES = { start: Start, hub: Hub, scan: Scan, parent: Parent, run: Run, copy: Copy, says: Copy, hskt: Sing, feel: Sing, songs: Songs, dance: Dance, freeze: Dance,
   exercise: Exercise, party: Party, bubbles: Bubbles, words: Bubbles, numbers: Numbers, calm: Calm, sensor: Sensor };
 const q = new URLSearchParams(location.search);
 

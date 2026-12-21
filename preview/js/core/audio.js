@@ -41,9 +41,9 @@ function load(path) {
     .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej))).then(buf => (buffers[path] = buf)).catch(() => (buffers[path] = null));
   return loading[path];
 }
-function playBuf(buf, dest, { vol = 1, loop = false, rate = 1, when = 0 } = {}) {
+function playBuf(buf, dest, { vol = 1, loop = false, rate = 1, when = 0, offset = 0 } = {}) {
   const src = ctx.createBufferSource(); src.buffer = buf; src.loop = loop; src.playbackRate.value = rate;
-  const g = ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(dest); src.start(ctx.currentTime + when);
+  const g = ctx.createGain(); g.gain.value = vol; src.connect(g); g.connect(dest); src.start(ctx.currentTime + when, offset);
   return src;
 }
 
@@ -74,11 +74,11 @@ export function playMusic(key, vol = 0.35, fallback = null) {
 let clip = null;
 export function preloadClip(path) { if (ctx) load(path); }
 export function hasClip(path) { return !!buffers[path]; }
-export function playClip(path, rate = 1, vol = 0.9) {
+export function playClip(path, rate = 1, vol = 0.9, offset = 0) {
   const b = buffers[path]; if (!ctx || !b) return null;
   stopClip(); const t0 = ctx.currentTime + 0.06;
-  clip = playBuf(b, master, { vol, rate, when: 0.06 });
-  return t0;
+  clip = playBuf(b, master, { vol, rate, when: 0.06, offset });
+  return t0 - offset / rate;   // song time = (now - t0) * rate, also when starting part-way
 }
 export function stopClip() { if (clip) { try { clip.stop(); } catch (e) { /* done */ } } clip = null; }
 export function stopMusic() { if (music.src) { try { music.src.stop(); } catch (e) { /* already stopped */ } } music.src = null; music.key = null; }

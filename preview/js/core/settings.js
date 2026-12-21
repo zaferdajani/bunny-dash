@@ -1,6 +1,6 @@
 // Settings and progress, kept on this device only (localStorage). Nothing is uploaded.
 const KEY = 'bd2_settings', PKEY = 'bd2_progress';
-export const DEFAULTS = { lang: 'en', speed: 'slow', sens: 'normal', level: 'little', assist: true, voice: true, music: true, sound: true, calmFx: false, words: true, crowns: true,
+export const DEFAULTS = { songStyle: 'music', lang: 'en', speed: 'slow', sens: 'normal', level: 'little', assist: true, voice: true, music: true, sound: true, calmFx: false, words: true, crowns: true,
   skel: true, flip: false, cam: 'wide', mJump: true, mDuck: true, mSide: true, players: 1, chars: ['me', 'girl_pigtails', 'bear', 'lion'], name: '', breakMin: 10, hop: {} };
 function read(k, d) { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return Object.assign({}, d); } }
 export const settings = read(KEY, DEFAULTS);

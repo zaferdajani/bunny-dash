@@ -29,7 +29,8 @@ export class Parent {
       this.row(t('speed'), 236, opt('speed', ['slow', 'normal', 'fast']));
       this.row(t('sens'), 296, [['low', 'low'], ['normal', 'normal'], ['high', 'high']].map(([k]) => [t(k), settings.sens === k, () => { settings.sens = k; P.setSensitivity(k); }]));
       this.row(t('moves'), 356, ['mJump', 'mDuck', 'mSide'].map(k => [t(k), settings[k], () => toggle(k)]));
-      this.row(t('audio'), 416, [[t('voice'), settings.voice, () => toggle('voice')], [t('music'), settings.music, () => toggle('music')], [t('sound'), settings.sound, () => toggle('sound')]]);
+      this.row(t('audio'), 416, [[t('voice'), settings.voice, () => toggle('voice')], [t('music'), settings.music, () => toggle('music')], [t('sound'), settings.sound, () => toggle('sound')],
+        [t('songStyle_' + (settings.songStyle || 'music')), true, () => { const S = ['music', 'duf', 'voice']; settings.songStyle = S[(S.indexOf(settings.songStyle || 'music') + 1) % 3]; }]]);
       this.row(t('helpers'), 476, [[t('assist'), settings.assist, () => toggle('assist')], [t('calmFx'), settings.calmFx, () => { toggle('calmFx'); st.calm = settings.calmFx; }], [t('words'), settings.words, () => toggle('words')], [t('crowns'), settings.crowns, () => toggle('crowns')]]);
       this.row(t('cam'), 536, [[t('camWide'), settings.cam === 'wide', () => this.cam('wide')], [t('camBack'), settings.cam === 'back', () => this.cam('back')], [t('camFront'), settings.cam === 'front', () => this.cam('front')], [t('flip'), settings.flip, () => { toggle('flip'); P.setFlip(settings.flip); }], [t('skel'), settings.skel, () => toggle('skel')]]);
       this.row(t('lang'), 596, [['English', settings.lang === 'en', () => { settings.lang = 'en'; setLang('en'); }], ['عربي', settings.lang === 'ar', () => { settings.lang = 'ar'; setLang('ar'); }],

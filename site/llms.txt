@@ -1,11 +1,12 @@
 # Bunny Dash
 
-> Bunny Dash turns your phone into a body scanner and your TV into the game. Thirteen movement games for kids: run, dance, sing, count and read. No console, no controller. English and Arabic. Camera pictures never leave the phone.
+> Bunny Dash turns your phone into a body scanner and your TV into the game. Movement games for kids: run, dance, sing, count and read. Original Arabic songs with music, with duf only, or voice only (music-free nasheeds). No console, no controller. Camera pictures never leave the phone.
 
 Bunny Dash is a camera-based movement game for children. A phone stands facing the players and tracks their bodies on the phone itself (up to 4 players); the TV shows the game. Children's characters copy their moves.
 
 ## Key facts
 - Platforms: iPhone/iPad app (App Store coming soon), Android app, web browser, and smart TVs via browser, AirPlay, Miracast, HDMI or Chromecast.
+- Arabic songs: ten original Arabic children's songs (studio-recorded in Jordan, owned by the creator), each in three versions: with music, duf drum only, or voice only (music-free nasheed) for families who prefer no instruments.
 - Players: 1 to 4. Languages: English and Jordanian Arabic (voice and text).
 - Privacy: camera pictures never leave the phone; only body-point numbers go to the TV. No accounts, ads or analytics.
 - Design: never a fail; every instruction is shown, spoken and written; suitable for early readers and for autistic and hyperlexic children.

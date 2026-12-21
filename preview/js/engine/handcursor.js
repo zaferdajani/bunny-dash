@@ -3,6 +3,7 @@
 // Only body points are used. During a game it works only on the end-of-game buttons and menus, so moving your arms in
 // a game never presses "back" by accident. Grown-up hold buttons (the gear, reset) still need a real touch.
 const MENU = new Set(['start', 'hub', 'parent', 'scan', 'sensor']);
+const PICKERS = new Set(['songs']);   // scenes with a picker screen of their own (scene.picking)
 const GAME_OK = /^(again|home2|pm_)/;
 const NEVER = /^(gear|p_reset)$/;
 const DWELL = 1.1;          // seconds over a button to press it
@@ -20,6 +21,7 @@ export class HandCursor {
   allowed(b) {
     if (!b || b.hold || NEVER.test(b.id)) return false;
     if (MENU.has(this.app.sceneName) || this.app.overlay) return true;
+    if (PICKERS.has(this.app.sceneName) && this.app.scene && this.app.scene.picking) return true;
     return GAME_OK.test(b.id);
   }
   // one person owns the pointer. The first to raise a hand and keep it up for half a second takes it; it stays with
