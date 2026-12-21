@@ -9,6 +9,9 @@ const TXT = {
   // hub
   title: ['Bunny Dash', 'الأرنب السريع'], sub: ['Move & Play', 'تحرّك والعب'],
   g_run: ['BUNNY RUN', 'سباق الأرنب'], g_copy: ['COPY THE BUNNY', 'قلّد الأرنب'], g_says: ['BUNNY SAYS', 'أرنوب بيقول'],
+  g_songs: ['ARABIC SONGS', 'أغانينا'], d_songs: ['sing and move in Arabic', 'غنّي واتحرّك'],
+  songsPick: ['Pick a song', 'اختار أغنية'],
+  songStyle_music: ['Songs: with music', 'الأغاني: مع موسيقى'], songStyle_duf: ['Songs: duf only', 'الأغاني: بالدف فقط'], songStyle_voice: ['Songs: voice only (no music)', 'الأغاني: بالصوت فقط (بدون موسيقى)'],
   g_hskt: ['HEAD, SHOULDERS, KNEES & TOES', 'راس، كتاف، ركب، وأصابع'], g_feel: ['MY FEELINGS SONG', 'غنّية مشاعري'], g_dance: ['DANCE PARTY', 'حفلة رقص'],
   g_freeze: ['FREEZE DANCE', 'ارقص واثبت'], g_exercise: ['EXERCISE', 'رياضة'], g_party: ['PLAY TOGETHER', 'نلعب مع بعض'], g_bubbles: ['BUBBLE POP', 'فقّع البالونات'],
   g_words: ['WORD CATCH', 'اصطاد الكلمة'], g_numbers: ['NUMBER HOP', 'نُط وعِدّ'], d_numbers: ['jump, clap, stomp, count', 'نُط، صفّق، دبدب، وعِدّ'],

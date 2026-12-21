@@ -28,6 +28,7 @@ jobs:
             echo "$l: $(ls web/assets/audio/voice/$l/*.m4a | wc -l) clips"
           done
           if [ -d /tmp/v/music ]; then cp /tmp/v/music/*.m4a web/assets/audio/music/ && ls /tmp/v/music; fi
+          if [ -d /tmp/v/songs ]; then mkdir -p web/assets/audio/songs && cp /tmp/v/songs/*.m4a web/assets/audio/songs/ && ls /tmp/v/songs | wc -l; fi
           python3 web/tools/manifest.py web/assets/audio
       - name: Commit
         run: |

@@ -12,6 +12,7 @@ export const GAMES = [
   { id: 'bubbles', color: '#59a8f0', icon: 'balloon', cat: ['little', 'move'], min: 1 },
   { id: 'words', color: '#ff8a00', icon: 'apple', cat: ['learn'], min: 1 },
   { id: 'numbers', color: '#2fb5a0', icon: 'carrot_gold', cat: ['learn', 'move'], min: 1 },
+  { id: 'songs', color: '#e0559a', icon: 'note_blue', cat: ['little', 'music'], min: 1 },
   { id: 'hskt', color: '#38c7c0', icon: 'note_double', cat: ['little', 'music'], min: 1 },
   { id: 'feel', color: '#ff5d8f', icon: 'heart', cat: ['music', 'learn'], min: 1 },
   { id: 'dance', color: '#a35cff', icon: 'note_blue', cat: ['music', 'move'], min: 1 },
