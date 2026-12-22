@@ -72,12 +72,25 @@ jobs:
 
       - name: Install the App Store Connect API key
         env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY || secrets.ASC_KEY_P8 }}
         run: |
           KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
           printf '%s\n' "$ASC_PRIVATE_KEY" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
+          # Shape checks only (nothing secret is printed): helps tell a mistyped secret from a wrong or revoked key.
+          ok() { [ "$1" = 1 ] && echo "  ok   $2" || echo "  BAD  $2"; }
+          echo "Key file checks:"
+          ok $(head -1 "$KEY_PATH" | grep -qx -- '-----BEGIN PRIVATE KEY-----' && echo 1) "first line is -----BEGIN PRIVATE KEY-----"
+          ok $(grep -v '^$' "$KEY_PATH" | tail -1 | grep -qx -- '-----END PRIVATE KEY-----' && echo 1) "last line is -----END PRIVATE KEY-----"
+          ok $([ "$(grep -vc -- '-----' "$KEY_PATH")" -ge 3 ] && echo 1) "has the key lines between them ($(grep -vc -- '-----' "$KEY_PATH") lines)"
+          ok $(openssl pkey -in "$KEY_PATH" -noout 2>/dev/null && echo 1) "is a readable private key"
+          ok $(echo "$ASC_KEY_ID" | grep -qE '^[A-Z0-9]{10}$' && echo 1) "ASC_KEY_ID is 10 capital letters/digits, no spaces"
+          ok $(echo "$ASC_ISSUER_ID" | grep -qiE '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' && echo 1) "ASC_ISSUER_ID looks like an issuer id"
+          ok $(echo "$APPLE_TEAM_ID" | grep -qE '^[A-Z0-9]{10}$' && echo 1) "APPLE_TEAM_ID is 10 capital letters/digits"
+          ok $(grep -q "AuthKey_${ASC_KEY_ID}" <<< "$KEY_PATH" && echo 1) "key file named after the key id"
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
       # Each run makes a new development certificate on a fresh Mac; Apple stops at about ten per team, and this
