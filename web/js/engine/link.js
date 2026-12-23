@@ -35,6 +35,7 @@ export class Link {
   // phone side: connect to the TV showing `code`
   async join(code) {
     this.role = 'sensor'; this.code = code; this._set('connecting'); this._local(code);
+    clearTimeout(this.giveUp); this.giveUp = setTimeout(() => { if (this.state === 'connecting') this._set('error'); }, 15000);   // no endless spinner: after 15 s say so and offer Try again
     this._raw({ t: 'hello' });
     this.helloT = setInterval(() => { if (this.state === 'open' || this.state === 'off') clearInterval(this.helloT); else this._raw({ t: 'hello' }); }, 1000);
     if (window.BDNative && window.BDNative.onMessage) window.BDNative.onMessage(m => { this.via = 'native'; this._got(m); });
