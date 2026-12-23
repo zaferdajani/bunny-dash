@@ -11,16 +11,39 @@ import { SONGS, BEATS, songFile } from '../core/songs_ar.js';
 import { DEMOS } from '../core/rig.js';
 import * as A from '../core/audio.js';
 
-// Bunny's hand-drawn clap: frames from a real animation of Bunny (made from her own design). 0 and 4 are hands
-// together, 2 is wide open; frame 4 is the moment the hands meet, and it is drawn exactly on the beat.
-const CLAP = [0, 1, 2, 3, 4].map(i => { const im = new Image(); im.src = `assets/characters/bunny/anim/bunny_clap/${i}.png`; return im; });
+// Bunny is drawn, not a puppet: every move is a 10-frame key-frame sheet of Bunny made from her model sheet (same size,
+// same ground line in every frame), cut into frames. Each move plays its "in" frames over the first beat of its line,
+// then loops its "loop" frames over `beats` beats of the song; `abs` loops are locked to the song's beat itself, so for
+// the clap the frame where the paws meet (the first loop frame) is drawn exactly on every beat.
+const MOTION = {
+  clap: { sheet: 'clap', loop: [5, 6, 7, 8, 9, 2, 3, 4], beats: 1, abs: true },
+  wave: { sheet: 'wave', in: [1, 2], loop: [3, 4, 5, 6], beats: 2 },
+  up: { sheet: 'handsup', in: [1, 2, 3], loop: [4, 5], beats: 2 },
+  down: { sheet: 'handsup', in: [6, 7, 8], loop: [9], beats: 1 },
+  headw: { sheet: 'head', in: [1, 2, 3], loop: [4, 5, 6], beats: 2 },
+  shoulders: { sheet: 'shoulders', in: [1, 2], loop: [3, 4, 5, 6], beats: 2 },
+  knees: { sheet: 'knees', in: [1, 2], loop: [3, 4, 5, 6], beats: 2 },
+  toes: { sheet: 'toes', in: [1, 2, 3], loop: [4, 5, 6], beats: 2 },
+  face: { sheet: 'face', loop: [1, 2, 3, 4, 5, 6, 7, 8], beats: 8 },
+  hug: { sheet: 'tummy', in: [1, 2], loop: [3, 4, 5, 6], beats: 2 },
+  jump: { sheet: 'jump', loop: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], beats: 2, abs: true },
+  stomp: { sheet: 'march', loop: [1, 2, 3, 4, 5, 6, 7, 8], beats: 4, abs: true },
+  turn: { sheet: 'turn', in: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], inBeats: 4, loop: [9], beats: 1 },
+  wide: { sheet: 'wide', in: [1, 2], loop: [3, 4, 5, 6, 7], beats: 4 },
+  none: { sheet: 'dance', loop: [1, 2, 3, 4, 5, 6, 7, 8], beats: 4, abs: true },
+};
+const SHEETS = {};
+function loadSheets() {
+  for (const m of Object.values(MOTION)) if (!SHEETS[m.sheet]) SHEETS[m.sheet] = Array.from({ length: 10 }, (_, i) => { const im = new Image(); im.src = `assets/characters/bunny/anim/${m.sheet}/${i}.webp`; return im; });
+}
+const FRAME_GROUND = 523 / 560;   // where the feet stand in every frame (same for every sheet)
 const BG = ['meadow_day', 'meadow_sunset', 'meadow_day', 'meadow_sunset'];
 
 export class Songs {
   constructor(app, o) {
     this.app = app; this.cast = new Cast(app); app.cast = this.cast; this.presence = new Presence(app);
     this.picking = true; this.si = -1; this.li = -1; this.done = []; this.stars = []; this.ended = false; this.t0 = null; this.paused = 0;
-    A.playMusic('menu', 0.2); this.cast.bunnyShow('wave');
+    A.playMusic('menu', 0.2); this.cast.bunnyShow('wave'); loadSheets();
     if (o && o.song != null) this.choose(o.song);
   }
   playable = true;
@@ -73,6 +96,23 @@ export class Songs {
     if (M.anim) return once(M.anim, 0.5);
     if (first) { if (M.pose) b.setPose(M.pose, Math.min(0.35, per * 0.6), 'outBack'); else c.bunnyShow(m, 'l' + this.li); }
   }
+  beatPos(tm) {   // the song position counted in beats (3.5 = half-way between the 4th and 5th beat)
+    const B = BEATS[this.song.id] || []; if (!B.length || tm < B[0]) return (tm - (B[0] || 0)) / 0.7;
+    let k = this.bk || 0; if (B[k] > tm) k = 0; while (k + 1 < B.length && B[k + 1] <= tm) k++; this.bk = k;
+    const per = (B[k + 1] || B[k] + 0.7) - B[k]; return k + (tm - B[k]) / per;
+  }
+  drawBunny(g) {
+    const tm = this.time(), bp = this.beatPos(tm), key = (this.t0 == null && !this.ended) ? 'none' : (this.move() || 'none');
+    if (key !== this.motionKey) { this.motionKey = key; this.motionStart = bp; }
+    const M = MOTION[key] || MOTION.none, F = SHEETS[M.sheet]; if (!F) return;
+    const rel = bp - this.motionStart, inB = M.inBeats || 1, intro = M.in || [];
+    let f;
+    if (intro.length && rel < inB) f = intro[Math.min(intro.length - 1, Math.floor(rel / inB * intro.length))];
+    else { const ph = ((M.abs ? bp : rel - (intro.length ? inB : 0)) / M.beats) % 1, p = ph < 0 ? ph + 1 : ph; f = M.loop[Math.min(M.loop.length - 1, Math.floor(p * M.loop.length))]; }
+    const im = F[f]; if (!im || !im.complete || !im.naturalWidth) return;
+    const h = 640, w = h * im.naturalWidth / im.naturalHeight;
+    g.drawImage(im, 300 - w / 2, GROUND + 46 - h * FRAME_GROUND, w, h);
+  }
   update(dt) {
     const app = this.app, P = app.players; this.cast.update(dt);
     if (this.picking) return;
@@ -111,15 +151,8 @@ export class Songs {
     const app = this.app, st = app.stage, P = app.players;
     backdrop(app, this.si >= 0 ? BG[this.si % BG.length] : 'meadow_day');
     if (this.picking) { this.drawPicker(g, st); hud(app, { title: t('g_songs') }); return; }
-    const clap = this.move() === 'clap' && CLAP.every(im => im.complete && im.naturalWidth);
-    this.cast.draw(g, { bunnyX: 300, bunnyH: 520, bunnyDy: 40, area: [640, W - 70, 330], hideBunny: clap });
-    if (clap) {   // where are we between two beats? hands meet on the beat, open wide half-way
-      const B = BEATS[this.song.id] || [], tm = this.time(); let k = 0; while (k + 1 < B.length && B[k + 1] <= tm) k++;
-      const per = (B[k + 1] || B[k] + 0.7) - B[k], p = Math.max(0, Math.min(0.999, (tm - B[k]) / per));
-      const f = p < 0.15 ? 4 : p < 0.35 ? 1 : p < 0.65 ? 2 : p < 0.85 ? 3 : 4, im = CLAP[f];
-      const h = 600, w = h * im.naturalWidth / im.naturalHeight;
-      g.drawImage(im, 300 - w / 2, GROUND + 40 - h, w, h);
-    }
+    this.cast.draw(g, { bunnyX: 300, bunnyH: 520, bunnyDy: 40, area: [640, W - 70, 330], hideBunny: true });
+    this.drawBunny(g);
     const l = this.line(), m = this.move(), tm = this.time();
     if (this.t0 == null && !this.ended) st.text(this.song.title[1], W / 2, 220, { size: 70, color: this.song.color, ar: true });
     if (l && !this.ended) {
