@@ -43,7 +43,7 @@ export class Songs {
     if (m) {
       const M = MOVES[m]; this.cast.bunnyShow(m, 'l' + i);
       for (let k = 0; k < P.n; k++) P.p[k].chk.start({ id: M.check, reps: M.reps ? 2 : 0, holdMs: Math.min(M.holdMs || level().hold, 600) }, P.t);
-    } else this.cast.bunnyIdle();   // between moves Bunny just bounces to the music
+    } else this.cast.bunnyShow('dance', 'l' + i);   // between moves Bunny keeps dancing to the music
   }
   update(dt) {
     const app = this.app, P = app.players; this.cast.update(dt);
@@ -54,14 +54,14 @@ export class Songs {
     if (this.t0 == null) {
       this.wait += dt;
       if (!A.hasClip(this.path)) A.preloadClip(this.path);   // the sound may have been locked when the song was picked
-      if (A.hasClip(this.path) && !A.speaking()) { this.t0 = A.playClip(this.path, 1, 0.95, this.resume ? Math.max(0, this.paused - 1) : 0); this.resume = false; }
+      if (A.hasClip(this.path) && !A.speaking()) { this.t0 = A.playClip(this.path, 1, 0.95, this.resume ? Math.max(0, this.paused - 1) : Math.max(0, this.song.lines[0][0] - 3)); this.resume = false; }
       return;
     }
     const s = this.song, tm = this.time();
     let i = this.li; while (i + 1 < s.lines.length && tm >= s.lines[i + 1][0]) i++;
     if (i !== this.li) this.startLine(i);
     const m = this.move(), l = this.line();
-    if (m && tm <= l[1] + 1.2) for (let k = 0; k < P.n; k++) { const pl = P.p[k]; if (!this.done[k] && pl.lm) { const st = pl.chk.update(pl.lm, P.t, pl.events, pl.cls); if (st.done) { this.hit(k); record('songs', m, true); } } }
+    if (m && tm <= l[1] + 1.2) for (let k = 0; k < P.n; k++) { const pl = P.p[k]; if (!this.done[k] && pl.lm) { const st = pl.chk.update(pl.lm, P.t, pl.events, pl.cls); if (st.done) { this.hit(k); record('songs', m, true); const M = MOVES[m]; if (tm < l[1] - 1.2) { this.done[k] = false; pl.chk.start({ id: M.check, reps: M.reps ? 2 : 0, holdMs: Math.min(M.holdMs || level().hold, 600) }, P.t); } } } }
     if (tm >= s.dur - 0.3) { this.ended = true; A.stopClip(); this.cast.bunnyShow('cheer'); A.sfx('party'); app.stage.confetti(W / 2, 240, 60); A.say('i_did'); }
   }
 
@@ -82,7 +82,7 @@ export class Songs {
     const app = this.app, st = app.stage, P = app.players;
     backdrop(app, this.si >= 0 ? BG[this.si % BG.length] : 'meadow_day');
     if (this.picking) { this.drawPicker(g, st); hud(app, { title: t('g_songs') }); return; }
-    this.cast.draw(g, {});
+    this.cast.draw(g, { bunnyX: 300, bunnyH: 520, bunnyDy: 40, area: [640, W - 70, 330] });
     const l = this.line(), m = this.move(), tm = this.time();
     if (this.t0 == null && !this.ended) st.text(this.song.title[1], W / 2, 220, { size: 70, color: this.song.color, ar: true });
     if (l && !this.ended) {
