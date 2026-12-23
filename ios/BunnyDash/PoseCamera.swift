@@ -22,6 +22,12 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let output = AVCaptureVideoDataOutput()
     private var input: AVCaptureDeviceInput?
     private let request = VNDetectHumanBodyPoseRequest()
+    // A real person detector (Apple's, on the Neural Engine) checks every body the pose model reports: the pose model's
+    // own finder keys on face-like shapes, so it can latch onto a picture, a toy or a chair. Bodies that are not inside a
+    // detected person are dropped; a person once confirmed is kept through short detector misses (about a second).
+    private let people: VNDetectHumanRectanglesRequest = { let r = VNDetectHumanRectanglesRequest(); if #available(iOS 15.0, *) { r.upperBodyOnly = false }; return r }()
+    private var personRects: [CGRect] = []          // top-left origin, normalised
+    private var confirmed: [(x: Double, y: Double, t: Double)] = []
     private let ci = CIContext()
     private var orientTimer: Timer?
     private var orientation: AVCaptureVideoOrientation = .landscapeRight
@@ -277,6 +283,38 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     // MARK: every camera frame
+    /// keeps the bodies that a person detector agrees are people (see `people` above)
+    private func onlyPeople(_ bodies: [Body], _ pb: CVPixelBuffer) -> [Body] {
+        if bodies.isEmpty { return bodies }
+        let now = CACurrentMediaTime()
+        if frameN % 2 == 0 {   // every second frame is plenty: people don't jump across the room in 1/30 s
+            let handler = VNImageRequestHandler(cvPixelBuffer: pb, orientation: .up, options: [:])
+            if (try? handler.perform([people])) != nil {
+                personRects = (people.results ?? []).filter { $0.confidence > 0.3 }.map { o in
+                    let b = o.boundingBox   // Vision: bottom-left origin
+                    return CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height).insetBy(dx: -b.width * 0.18, dy: -b.height * 0.12)
+                }
+            }
+        }
+        confirmed.removeAll { now - $0.t > 1.0 }
+        var keep: [Body] = []
+        for b in bodies {
+            var sx = 0.0, sy = 0.0, n = 0.0
+            for i in [11, 12, 23, 24, 0] where b.v[i] > 0.3 { sx += b.x[i]; sy += b.y[i]; n += 1 }
+            if n == 0 { continue }
+            let c = (x: sx / n, y: sy / n)
+            let inPerson = personRects.contains { $0.contains(CGPoint(x: c.x, y: c.y)) }
+            let known = confirmed.contains { abs($0.x - c.x) < 0.12 && abs($0.y - c.y) < 0.15 }
+            if inPerson || known {
+                keep.append(b)
+                // a confirmed person stays confirmed while followed frame to frame (crouching or a turned back can fool the detector);
+                // what was never seen as a person can't get in this way
+                confirmed.removeAll { abs($0.x - c.x) < 0.12 && abs($0.y - c.y) < 0.15 }; confirmed.append((c.x, c.y, now))
+            }
+        }
+        return keep
+    }
+
     private struct Body {
         var x = [Double](repeating: 0, count: 33)
         var y = [Double](repeating: 0, count: 33)
@@ -310,6 +348,7 @@ final class PoseCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
                 }
             } catch { /* one bad frame */ }
         }
+        if found { bodies = onlyPeople(bodies, pb) }
         bodies.sort { $0.size > $1.size }                       // the biggest (nearest) people are the players
         if bodies.count > maxPeople { bodies.removeLast(bodies.count - maxPeople) }
         let ms = Int((CACurrentMediaTime() - t0) * 1000)

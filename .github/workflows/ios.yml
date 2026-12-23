@@ -63,18 +63,20 @@ jobs:
           shot 2-tv-mode 25 -BDDemoTV
           shot 3-tv-mode-after-tap 35 -BDDemoTV -BDDemoTap
           # pairing test, like a parent: the TV page (laptop browser) shows 4321, the app on the phone types it in
-          (cd web && python3 -m http.server 8800 >/dev/null 2>&1 &)
+          (cd web && python3 -m http.server 8800 >/dev/null 2>&1 < /dev/null &) ; echo $! > /dev/null
           CH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
           if [ -x "$CH" ]; then
             "$CH" --headless=new --no-first-run --autoplay-policy=no-user-gesture-required --enable-logging=stderr --v=0 \
-              --user-data-dir="$RUNNER_TEMP/tvchrome" "http://localhost:8800/index.html?tv=4321&nosw&lang=en" > shots/tv-page.log 2>&1 &
+              --user-data-dir="$RUNNER_TEMP/tvchrome" "http://localhost:8800/index.html?tv=4321&nosw&lang=en" > shots/tv-page.log 2>&1 < /dev/null &
             sleep 8
             shot 4-joined-tv 45 -BDJoin 4321
             grep -a "BD link" shots/tv-page.log | tail -10 || true
+            pkill -f "Google Chrome" || true
           else echo "no Chrome on this runner: pairing test skipped"; fi
           shot 5-arabic-song 26 -BDSong 3
           xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'eventMessage CONTAINS "BD "' > shots/app-log.txt 2>&1 || true
           grep "BunnyDash" shots/app-log.txt | grep "BD " | tail -20 || true
+          pkill -f "http.server 8800" || true
 
       - uses: actions/upload-artifact@v4
         with:

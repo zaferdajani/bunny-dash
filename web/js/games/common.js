@@ -72,7 +72,7 @@ export class Cast {
   draw(g, o = {}) {
     const L = this.layout(o.teacher !== false, o.area), P = this.app.players, st = this.app.stage;
     this.span = L.span;
-    if (o.teacher !== false) this.bunnyAt = this.bunny.draw(g, L.bunny.x, GROUND, L.bunny.h, { glow: o.bunnyGlow || 0 });
+    if (o.teacher !== false) this.bunnyAt = this.bunny.draw(g, o.bunnyX || L.bunny.x, GROUND + (o.bunnyDy || 0), o.bunnyH || L.bunny.h, { glow: o.bunnyGlow || 0 });
     for (let i = 0; i < P.n; i++) {
       const s = L.slots[i], seen = P.seen(i);
       const a = this.chars[i].draw(g, s.x, GROUND + (P.n > 2 ? 6 : 10), s.h, { glow: this.glow[i], crown: o.crown === i, alpha: seen ? 1 : 0.45 });
