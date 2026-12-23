@@ -29,11 +29,12 @@ jobs:
           done
           if [ -d /tmp/v/music ]; then cp /tmp/v/music/*.m4a web/assets/audio/music/ && ls /tmp/v/music; fi
           if [ -d /tmp/v/songs ]; then mkdir -p web/assets/audio/songs && cp /tmp/v/songs/*.m4a web/assets/audio/songs/ && ls /tmp/v/songs | wc -l; fi
+          if [ -d /tmp/v/sprites ]; then mkdir -p web/assets/characters/bunny/anim && cp -r /tmp/v/sprites/* web/assets/characters/bunny/anim/ && ls -R /tmp/v/sprites | head; fi
           python3 web/tools/manifest.py web/assets/audio
       - name: Commit
         run: |
           git config user.name "bunny-dash-bot"
           git config user.email "bunny-dash-bot@users.noreply.github.com"
-          git add -A web/assets/audio
+          git add -A web/assets/audio web/assets/characters/bunny/anim
           git commit -m "Voice: new clips (Pixie, English + Jordanian Arabic)" || echo "nothing new"
           git push
