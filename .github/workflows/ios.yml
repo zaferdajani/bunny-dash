@@ -72,6 +72,7 @@ jobs:
             shot 4-joined-tv 45 -BDJoin 4321
             grep -a "BD link" shots/tv-page.log | tail -10 || true
           else echo "no Chrome on this runner: pairing test skipped"; fi
+          shot 5-arabic-song 26 -BDSong 3
           xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'eventMessage CONTAINS "BD "' > shots/app-log.txt 2>&1 || true
           grep "BunnyDash" shots/app-log.txt | grep "BD " | tail -20 || true
 

@@ -86,17 +86,19 @@ export class Songs {
     const l = this.line(), m = this.move(), tm = this.time();
     if (this.t0 == null && !this.ended) st.text(this.song.title[1], W / 2, 220, { size: 70, color: this.song.color, ar: true });
     if (l && !this.ended) {
-      // the line being sung, word by word: words light up as the singer reaches them
-      const words = l[2].split(' '), sizes = words.map(w => st.measure(w, 44, true) + 20), total = sizes.reduce((a, b) => a + b, 0);
-      const frac = Math.max(0, Math.min(1, (tm - l[0]) / Math.max(0.5, (l[1] - l[0])))), lit = Math.ceil(frac * words.length);
-      st.panel(W / 2 - total / 2 - 30, 124, total + 60, 84, { r: 34 });
+      // the words of the song itself, big, lighting up word by word in time with the track (karaoke);
+      // Bunny shows the move with her body, so no other word competes with the lyrics
+      const words = l[2].split(' '), weight = words.map(w => w.length + 1), sum = weight.reduce((a, c) => a + c, 0);
+      const span = Math.max(0.4, l[1] - l[0]), at = (tm - l[0]) / span; let acc = 0, lit = 0;
+      weight.forEach((wt, k) => { if (at >= acc / sum) lit = k + 1; acc += wt; });
+      let size = 62; const sp = () => words.map(w => st.measure(w, size, true) + size * 0.45);
+      let sizes = sp(), total = sizes.reduce((a, c) => a + c, 0); if (total > W - 160) { size = Math.floor(size * (W - 160) / total); sizes = sp(); total = sizes.reduce((a, c) => a + c, 0); }
+      st.panel(W / 2 - total / 2 - 34, 118, total + 68, size + 52, { r: 36 });
       let x = W / 2 + total / 2;   // Arabic reads right to left
-      words.forEach((w, k) => { const wd = sizes[k]; st.text(w, x - wd / 2, 166, { size: 44, color: k < lit ? this.song.color : COL.ink, stroke: false, ar: true }); x -= wd; });
-      if (m) {
-        const M = MOVES[m];
-        st.text(lang.lang === 'ar' ? M.ar : M.en, W / 2, 262, { size: 64, color: COL.orange, sw: 14, ar: lang.lang === 'ar' });
-        for (let k = 0; k < P.n; k++) { const a = this.cast.anchor[k]; if (a && this.done[k]) st.sprite('check', a.x, GROUND + 62, 44, { center: true }); }
-      }
+      words.forEach((w, k) => { const wd = sizes[k]; st.text(w, x - wd / 2, 144 + size / 2, { size, color: k < lit ? this.song.color : COL.ink, stroke: false, ar: true }); x -= wd; });
+      const nx = this.song.lines[this.li + 1];   // the next line, small, so the child can get ready
+      if (nx && nx[0] - tm < 4) st.text(nx[2], W / 2, 214 + size, { size: 30, color: 'rgba(61,43,82,0.55)', stroke: false, ar: true, maxW: W - 200 });
+      if (m) for (let k = 0; k < P.n; k++) { const a = this.cast.anchor[k]; if (a && this.done[k]) st.sprite('check', a.x, GROUND + 62, 44, { center: true }); }
     }
     // how far through the song
     const f = Math.min(1, tm / this.song.dur); g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(W / 2 - 240, H - 58, 480, 12); g.fillStyle = this.song.color; g.fillRect(rtl() ? W / 2 + 240 - 480 * f : W / 2 - 240, H - 58, 480 * f, 12);

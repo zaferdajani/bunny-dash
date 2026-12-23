@@ -297,6 +297,15 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
                 }
             }
         }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-BDSong"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            let n = ProcessInfo.processInfo.arguments[i + 1]   // test: open one of the Arabic songs and check the track really plays
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                webView.evaluateJavaScript("window.app.useSim(1,true); window.app.goto('songs',{song:\(n)}); 'song'") { _, _ in }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 22) {
+                webView.evaluateJavaScript("var s=app.scene; 'song='+(s.song&&s.song.title[1])+' file='+s.path+' playing='+(s.t0!=null)+' time='+(s.time&&s.time().toFixed(1))+' line='+s.li+' words='+(s.line()&&s.line()[2])") { r, _ in NSLog("BD song: \(String(describing: r))") }
+            }
+        }
         if Hub.demoTap {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
                 webView.evaluateJavaScript("window.__bdTapAtId && window.__bdTapAtId('btnTouch')") { r, _ in NSLog("BD demo tap: \(String(describing: r))") }

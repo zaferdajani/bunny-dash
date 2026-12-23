@@ -5,6 +5,8 @@ import { t, pick } from '../core/i18n.js';
 import { settings, save } from '../core/settings.js';
 import * as A from '../core/audio.js';
 
+// The first screen shows six favourites as big pictures; "More games" opens the rest. Fewer choices for little ones.
+export const FAVS = ['run', 'copy', 'songs', 'hskt', 'numbers', 'dance'];
 export const GAMES = [
   { id: 'run', color: '#4dc46b', icon: 'log', cat: ['move'], min: 1 },
   { id: 'copy', color: '#ff70a1', icon: 'thumb', cat: ['little', 'learn'], min: 1 },
@@ -74,17 +76,20 @@ export class Hub {
     if (st.button('tvb', '', W - 194, 18, 84, 76, { icon: 'right', color: COL.purple })) app.goto('start', { fresh: false });
     if (st.button('gear', '', W - 102, 18, 84, 76, { icon: 'gear', color: '#9ad7ff', hold: 1 })) app.openParent();
     // tiles: five across, picture on top, name and a few words under it; a short last row sits in the middle
-    const cols = 5, tw = 238, th = 180, gx = 12, gy = 14, y0 = 114, rows = Math.ceil(GAMES.length / cols);
-    GAMES.forEach((gm, i) => {
-      const row = Math.floor(i / cols), inRow = row === rows - 1 ? GAMES.length - cols * (rows - 1) : cols, x0 = (W - (tw * inRow + gx * (inRow - 1))) / 2;
+    const LIST = this.all ? GAMES : GAMES.filter(gm => FAVS.includes(gm.id)).sort((a, b) => FAVS.indexOf(a.id) - FAVS.indexOf(b.id));
+    const cols = this.all ? 5 : 3, tw = this.all ? 238 : 370, th = this.all ? 166 : 236, gx = this.all ? 12 : 26, gy = this.all ? 10 : 24, y0 = 118, rows = Math.ceil(LIST.length / cols);
+    const big = this.all ? 1 : 1.35;
+    if (st.button('more', this.all ? t('lessGames') : t('moreGames'), W / 2 - 160, H - 66, 320, 54, { color: this.all ? COL.pink : COL.purple, size: 26 })) { this.all = !this.all; A.sfx('tick'); }
+    LIST.forEach((gm, i) => {
+      const row = Math.floor(i / cols), inRow = row === rows - 1 ? LIST.length - cols * (rows - 1) : cols, x0 = (W - (tw * inRow + gx * (inRow - 1))) / 2;
       const x = x0 + (i % cols) * (tw + gx), y = y0 + row * (th + gy), locked = n < gm.min;
       if (st.button('g_' + gm.id, '', x, y, tw, th, { color: gm.color, r: 30, alpha: locked ? 0.55 : 1 })) this.open(gm);
       const bob = Math.sin(this.t * 2 + i) * 4;
       g.save(); g.globalAlpha = locked ? 0.55 : 1;
-      g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.arc(x + tw / 2, y + 62, 50, 0, Math.PI * 2); g.fill();
-      st.spriteFit(gm.icon, x + tw / 2, y + 62 + bob, 88, 84);
-      st.text(t('h_' + gm.id) === 'h_' + gm.id ? t('g_' + gm.id) : t('h_' + gm.id), x + tw / 2, y + 128, { size: 24, color: '#fff', stroke: 'rgba(0,0,0,0.28)', sw: 6, maxW: tw - 20 });
-      st.text(t('d_' + gm.id), x + tw / 2, y + 157, { size: 18, color: '#fff', stroke: 'rgba(0,0,0,0.22)', sw: 4, maxW: tw - 24 });
+      g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.arc(x + tw / 2, y + 62 * big, 50 * big, 0, Math.PI * 2); g.fill();
+      st.spriteFit(gm.icon, x + tw / 2, y + 62 * big + bob, 88 * big, 84 * big);
+      st.text(t('h_' + gm.id) === 'h_' + gm.id ? t('g_' + gm.id) : t('h_' + gm.id), x + tw / 2, y + th - 52 * big, { size: 24 * big, color: '#fff', stroke: 'rgba(0,0,0,0.28)', sw: 6, maxW: tw - 20 });
+      st.text(t('d_' + gm.id), x + tw / 2, y + th - 23 * big, { size: 18 * big, color: '#fff', stroke: 'rgba(0,0,0,0.22)', sw: 4, maxW: tw - 24 });
       if (gm.min > 1) st.text('2-4', x + tw - 36, y + 26, { size: 22, color: '#fff', stroke: 'rgba(0,0,0,0.3)', sw: 5 });
       g.restore();
     });
