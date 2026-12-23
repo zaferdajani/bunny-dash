@@ -11,6 +11,9 @@ import { SONGS, BEATS, songFile } from '../core/songs_ar.js';
 import { DEMOS } from '../core/rig.js';
 import * as A from '../core/audio.js';
 
+// Bunny's hand-drawn clap: frames from a real animation of Bunny (made from her own design). 0 and 4 are hands
+// together, 2 is wide open; frame 4 is the moment the hands meet, and it is drawn exactly on the beat.
+const CLAP = [0, 1, 2, 3, 4].map(i => { const im = new Image(); im.src = `assets/characters/bunny/anim/bunny_clap/${i}.png`; return im; });
 const BG = ['meadow_day', 'meadow_sunset', 'meadow_day', 'meadow_sunset'];
 
 export class Songs {
@@ -108,7 +111,15 @@ export class Songs {
     const app = this.app, st = app.stage, P = app.players;
     backdrop(app, this.si >= 0 ? BG[this.si % BG.length] : 'meadow_day');
     if (this.picking) { this.drawPicker(g, st); hud(app, { title: t('g_songs') }); return; }
-    this.cast.draw(g, { bunnyX: 300, bunnyH: 520, bunnyDy: 40, area: [640, W - 70, 330] });
+    const clap = this.move() === 'clap' && CLAP.every(im => im.complete && im.naturalWidth);
+    this.cast.draw(g, { bunnyX: 300, bunnyH: 520, bunnyDy: 40, area: [640, W - 70, 330], hideBunny: clap });
+    if (clap) {   // where are we between two beats? hands meet on the beat, open wide half-way
+      const B = BEATS[this.song.id] || [], tm = this.time(); let k = 0; while (k + 1 < B.length && B[k + 1] <= tm) k++;
+      const per = (B[k + 1] || B[k] + 0.7) - B[k], p = Math.max(0, Math.min(0.999, (tm - B[k]) / per));
+      const f = p < 0.15 ? 4 : p < 0.35 ? 1 : p < 0.65 ? 2 : p < 0.85 ? 3 : 4, im = CLAP[f];
+      const h = 600, w = h * im.naturalWidth / im.naturalHeight;
+      g.drawImage(im, 300 - w / 2, GROUND + 40 - h, w, h);
+    }
     const l = this.line(), m = this.move(), tm = this.time();
     if (this.t0 == null && !this.ended) st.text(this.song.title[1], W / 2, 220, { size: 70, color: this.song.color, ar: true });
     if (l && !this.ended) {
