@@ -43,7 +43,7 @@ export class Songs {
     if (m) {
       const M = MOVES[m]; this.cast.bunnyShow(m, 'l' + i);
       for (let k = 0; k < P.n; k++) P.p[k].chk.start({ id: M.check, reps: M.reps ? 2 : 0, holdMs: Math.min(M.holdMs || level().hold, 600) }, P.t);
-    } else this.cast.bunnyShow(i % 2 ? 'dance' : 'clap', 'l' + i);
+    } else this.cast.bunnyIdle();   // between moves Bunny just bounces to the music
   }
   update(dt) {
     const app = this.app, P = app.players; this.cast.update(dt);

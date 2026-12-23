@@ -60,7 +60,7 @@ export class Exercise {
   }
   want(i) { if (this.phase !== 'go' || this.fin[i]) return null; return { key: 'e' + this.ei, loop: SHOW[this.list[this.ei]], speed: 1 - i * 0.08, react: 1.2 }; }
   assist() { if (this.phase === 'go') this.finish(); }
-  finish() { this.phase = 'gap'; this.pt = 0; this.cast.bunnyShow('clap'); }
+  finish() { this.phase = 'gap'; this.pt = 0; this.cast.bunnyCelebrate(); }
   update(dt) {
     const app = this.app, P = app.players; this.cast.update(dt);
     if (this.presence.update(dt)) return;

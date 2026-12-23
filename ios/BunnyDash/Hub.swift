@@ -286,6 +286,17 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
                 NSLog("BD game: \(String(describing: r)) \(e.map { String(describing: $0) } ?? "")")
             }
         }
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-BDJoin"), i + 1 < ProcessInfo.processInfo.arguments.count {
+            let code = ProcessInfo.processInfo.arguments[i + 1]   // test: act like a parent typing the TV's number
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                webView.evaluateJavaScript("window.app.role='sensor'; window.app.goto('sensor',{code:'\(code)'}); 'joining'") { r, e in NSLog("BD join: \(String(describing: r)) \(e.map { String(describing: $0) } ?? "")") }
+            }
+            for s in [10.0, 20.0, 35.0] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + s) {
+                    webView.evaluateJavaScript("'link='+(window.app&&app.link&&app.link.state)+' rtc='+(typeof RTCPeerConnection)+' secure='+window.isSecureContext+' peer='+(typeof window.Peer)+' via='+(app.link&&app.link.via||'')") { r, _ in NSLog("BD join state: \(String(describing: r))") }
+                }
+            }
+        }
         if Hub.demoTap {
             DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
                 webView.evaluateJavaScript("window.__bdTapAtId && window.__bdTapAtId('btnTouch')") { r, _ in NSLog("BD demo tap: \(String(describing: r))") }

@@ -41,7 +41,7 @@ export class Copy {
   }
   finishMove(ok) {
     this.phase = 'praise'; this.pt = 0; this.word = '';
-    if (ok) { this.miss = 0; this.cast.bunnyShow('clap'); } else { this.cast.bunnyIdle(); A.say('try'); }
+    if (ok) { this.miss = 0; this.cast.bunnyCelebrate(); } else { this.cast.bunnyIdle(); A.say('try'); }
   }
   assist() { if (this.phase !== 'do') return; const P = this.app.players; for (let k = 0; k < P.n; k++) if (!this.done[k]) { this.done[k] = true; praise(this.app, this.cast, k); record(this.app.gameId, this.list[this.i], true); } this.finishMove(true); }
   want(i) {

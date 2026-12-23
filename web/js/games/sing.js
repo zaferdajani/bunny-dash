@@ -81,7 +81,7 @@ export class Sing {
         if (part) for (let k = 0; k < P.n; k++) if (!this.got[k] && P.seen(k)) record('hskt', part, false);
         if (this.wi % 8 === 7) { for (let k = 0; k < P.n; k++) if ((this.hits[k] || 0) >= 3) praise(app, this.cast, k, { quiet: true, voice: false }); this.hits = []; }
         if (this.wi + 1 < HSKT.length) this.startWord(this.wi + 1);
-        else if (this.round + 1 < this.rounds) { this.sung = false; this.round++; this.phase = 'faster'; this.pt = 0; this.wi = -1; this.cast.bunnyShow('clap'); A.say('faster'); }
+        else if (this.round + 1 < this.rounds) { this.sung = false; this.round++; this.phase = 'faster'; this.pt = 0; this.wi = -1; this.cast.bunnyCelebrate(); A.say('faster'); }
         else { this.phase = 'end'; this.ended = true; this.cast.bunnyShow('dance'); A.sfx('party'); A.say('i_did'); app.stage.confetti(W / 2, 240, 70); }
       }
     }
@@ -94,9 +94,9 @@ export class Sing {
     if (this.phase === 'act') {
       const v = VERSES[this.vi]; let all = true, any = false;
       // a soft drum keeps the beat while everyone moves
-      const b = Math.floor(this.pt / 0.5); if (b !== this.lastB) { this.lastB = b; A.drum(b % 2 ? 'clap' : 'kick', 0.16); A.bell(v.notes[b % 3], 0.3, 0.1); }
+      const b = Math.floor(this.pt / 0.5); if (b !== this.lastB && !A.speaking()) { this.lastB = b; A.drum(b % 2 ? 'clap' : 'kick', 0.16); A.bell(v.notes[b % 3], 0.3, 0.1); }
       for (let k = 0; k < P.n; k++) { const pl = P.p[k]; if (!this.done[k]) { const s = pl.chk.update(pl.lm, P.t, pl.events, pl.cls); if (s.done) { this.done[k] = true; praise(app, this.cast, k, { voice: false }); record('feel', v.move, true); } } if (P.seen(k) || P.n === 1) all = all && this.done[k]; any = any || this.done[k]; }
-      if ((all && any && this.pt > 1.5) || this.pt > this.limit) { for (let k = 0; k < P.n; k++) if (!this.done[k] && P.seen(k)) record('feel', v.move, false); this.phase = 'gap'; this.pt = 0; this.cast.bunnyShow('clap'); }
+      if ((all && any && this.pt > 1.5) || this.pt > this.limit) { for (let k = 0; k < P.n; k++) if (!this.done[k] && P.seen(k)) record('feel', v.move, false); this.phase = 'gap'; this.pt = 0; this.cast.bunnyCelebrate(); }
       return;
     }
     if (this.phase === 'gap' && this.pt > 1.1) { if (this.vi + 1 < VERSES.length) this.verse(this.vi + 1); else { this.phase = 'end'; this.ended = true; this.cast.bunnyShow('cheer'); A.say('feel_end'); A.sfx('party'); app.stage.confetti(W / 2, 240, 60); } }

@@ -96,7 +96,7 @@ export class Bubbles {
       }
       if ((all && any) || this.pt > 16) {
         for (let i = 0; i < P.n; i++) if (!this.done[i] && P.seen(i)) record('words', this.stage === 2 ? 'wh_question' : this.stage === 1 ? 'word_to_picture' : 'picture_match', false);
-        this.phase = 'show'; this.pt = 0; this.cast.bunnyShow('clap');
+        this.phase = 'show'; this.pt = 0; this.cast.bunnyCelebrate();
         // model the answer back as a whole sentence, from the child's side
         const tg = this.target; if (tg.q) A.say(`a_${tg.q.key}_${key}`); else A.sayQueue(['word_yes', 'noun_' + key]);
       }

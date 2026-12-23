@@ -9,7 +9,7 @@ import * as A from '../core/audio.js';
 
 export class Start {
   constructor(app, o) {
-    this.app = app; this.bunny = new Character('bunny'); this.step = A.audioState.unlocked && !o.fresh ? (o.step === 'code' ? 'code' : 'menu') : 'tap'; this.msg = ''; this.code = ''; this.busy = false; this.t = 0;
+    this.app = app; this.bunny = new Character('bunny'); this.step = A.audioState.unlocked && !o.fresh && app.welcomed ? (o.step === 'code' ? 'code' : 'menu') : 'tap'; this.msg = ''; this.code = ''; this.busy = false; this.t = 0;
     if (app.role === 'screen') {
       this.step = 'tv';
       const again = app.link.role === 'screen' && app.link.code && app.link.state !== 'off';   // back on the code screen: same number, still listening
@@ -45,7 +45,7 @@ export class Start {
     st.text(t('sub'), cx, 178, { size: 46, color: COL.purple });
     if (this.step === 'tap') {
       const s = 1 + 0.03 * Math.sin(this.t * 4);
-      if (st.button('start', t('start'), cx - 190 * s, 330 - 20 * (s - 1), 380 * s, 150, { color: COL.green, size: 78, icon: 'play' })) { A.unlock(); A.preloadSfx(['chime', 'star', 'pop', 'tick', 'jump', 'great', 'boop', 'party']); A.say('welcome'); A.playMusic('theme', 0.3, 'menu'); this.step = 'menu'; }
+      if (st.button('start', t('start'), cx - 190 * s, 330 - 20 * (s - 1), 380 * s, 150, { color: COL.green, size: 78, icon: 'play' })) { A.unlock(); A.preloadSfx(['chime', 'star', 'pop', 'tick', 'jump', 'great', 'boop', 'party']); A.say('welcome'); A.playMusic('theme', 0.3, 'menu'); this.step = 'menu'; this.app.welcomed = true; }
       if (st.useFocus && !st.focus) st.focus = 'start';
     } else if (this.step === 'menu') {
       const bw = 620, x = cx - bw / 2;
