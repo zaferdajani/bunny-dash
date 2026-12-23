@@ -47,7 +47,7 @@ export class Cast {
     if (this.celebrateT > 0 && (this.celebrateT -= dt) <= 0) this.bunnyIdle();
     const b = this.bunny, s = this.bunnyStick;
     if (s) {
-      if (s.keys) { const k = track(s.keys, this.app.stage.time - s.t0, s.loop); b.live(k.pose, { ox: k.ox, oy: k.oy, mouth: 'smile' }); }
+      if (s.keys) { const k = track(s.keys, (this.app.stage.time - s.t0) * (s.rate || 1), s.loop); b.live(k.pose, { ox: k.ox, oy: k.oy, mouth: 'smile' }); }
       else {   // ease toward the stick pose so Bunny moves into it instead of snapping
         s.k = Math.min(1, (s.k || 0) + dt * 3.2); const e = s.k * s.k * (3 - 2 * s.k);
         const from = s.from || (s.from = STICK.STAND), o = {};

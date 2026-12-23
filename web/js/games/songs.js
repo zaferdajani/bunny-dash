@@ -7,7 +7,8 @@ import { MOVES, } from '../core/rig.js';
 import { t, rtl, state as lang } from '../core/i18n.js';
 import { settings, record, level } from '../core/settings.js';
 import { Cast, hud, praise, Presence, endScreen, backdrop, GROUND } from './common.js';
-import { SONGS, songFile } from '../core/songs_ar.js';
+import { SONGS, BEATS, songFile } from '../core/songs_ar.js';
+import { DEMOS } from '../core/rig.js';
 import * as A from '../core/audio.js';
 
 const BG = ['meadow_day', 'meadow_sunset', 'meadow_day', 'meadow_sunset'];
@@ -23,12 +24,12 @@ export class Songs {
   exit() { A.stopClip(); }
   get song() { return SONGS[this.si]; }
   choose(i) {
-    this.si = i; this.picking = false; this.li = -1; this.ended = false; this.t0 = null; this.stars = [];
+    this.si = i; this.picking = false; this.li = -1; this.bi = -1; this.per = 0; this.moveBeat = null; this.ended = false; this.t0 = null; this.stars = [];
     this.path = songFile(this.song, settings.songStyle || 'music');
     A.stopMusic(); A.preloadClip(this.path); this.wait = 0;
     this.cast.bunnyShow('wave');
   }
-  time() { return this.t0 == null ? 0 : A.now() - this.t0; }
+  time() { if (window.__songClock != null) return window.__songClock; return this.t0 == null ? 0 : A.now() - this.t0; }
   line() { return this.li >= 0 ? this.song.lines[this.li] : null; }
   move() { const l = this.line(); return l && l[3] && MOVES[l[3]] ? l[3] : null; }
   want(i) {
@@ -41,9 +42,33 @@ export class Songs {
     const P = this.app.players; this.li = i; const m = this.move();
     for (let k = 0; k < P.n; k++) this.done[k] = false;
     if (m) {
-      const M = MOVES[m]; this.cast.bunnyShow(m, 'l' + i);
+      const M = MOVES[m];
       for (let k = 0; k < P.n; k++) P.p[k].chk.start({ id: M.check, reps: M.reps ? 2 : 0, holdMs: Math.min(M.holdMs || level().hold, 600) }, P.t);
-    } else this.cast.bunnyShow('dance', 'l' + i);   // between moves Bunny keeps dancing to the music
+    }
+  }
+  // Bunny dances on the song's own beat: every clap, wave and step lands on a beat of the music, and slow songs get
+  // slow moves. Held moves (hands on head, shoulders, knees...) go into place on the first beat of their line and stay.
+  beat(tm) {
+    const B = BEATS[this.song.id] || []; let bi = this.bi ?? -1;
+    // each move starts a little before its beat so the moment that counts (hands meeting, landing, the foot down)
+    // falls exactly on the beat: the lead is that moment's place in the move, as a share of its length in beats
+    if (!this.per) this.per = B.length > 2 ? (B[B.length - 1] - B[0]) / (B.length - 1) : 0.6;
+    const LEAD = { clap: [0.47, 1], wave: [0.5, 1], jump: [0.76, 2], stomp: [0.25, 2] }, mv = this.move(), L = LEAD[mv];
+    const tv = tm + (L ? L[0] * L[1] * this.per : 0);
+    while (bi + 1 < B.length && tv >= B[bi + 1]) bi++;
+    if (bi === this.bi || bi < 0) return;
+    this.bi = bi; const per = (B[bi + 1] || B[bi] + this.per) - B[bi];
+    const c = this.cast, b = c.bunny, m = this.move(), M = m && MOVES[m], first = this.moveBeat !== this.li; this.moveBeat = this.li;
+    c.bunnyStick = null; c.celebrateT = 0; b.wanted = null;
+    const once = (anim, cycle, beats = 1) => b.play(anim, { loop: false, speed: cycle / (per * beats) });
+    if (!M) { if (bi % 2 === 0) once('dance', 1.2, 2); return; }                     // between moves: dance, one step a beat
+    if (m === 'clap') return once('clap', 0.34);                                     // one clap on every beat
+    if (m === 'wave') return once('wave', 0.56);
+    if (m === 'jump') { if (bi % 2 === 0 || first) once('jump', 0.92, 2); return; }   // a hop every two beats
+    if (m === 'turn') { if (first) once('turn_around', 1.5, 2); return; }
+    if (m === 'stomp') { if (bi % 2 && !first) return; c.bunnyStick = { keys: DEMOS.stomp, t0: this.app.stage.time, loop: true, rate: 0.8 / (2 * per) }; return; }
+    if (M.anim) return once(M.anim, 0.5);
+    if (first) { if (M.pose) b.setPose(M.pose, Math.min(0.35, per * 0.6), 'outBack'); else c.bunnyShow(m, 'l' + this.li); }
   }
   update(dt) {
     const app = this.app, P = app.players; this.cast.update(dt);
@@ -60,6 +85,7 @@ export class Songs {
     const s = this.song, tm = this.time();
     let i = this.li; while (i + 1 < s.lines.length && tm >= s.lines[i + 1][0]) i++;
     if (i !== this.li) this.startLine(i);
+    this.beat(tm);
     const m = this.move(), l = this.line();
     if (m && tm <= l[1] + 1.2) for (let k = 0; k < P.n; k++) { const pl = P.p[k]; if (!this.done[k] && pl.lm) { const st = pl.chk.update(pl.lm, P.t, pl.events, pl.cls); if (st.done) { this.hit(k); record('songs', m, true); const M = MOVES[m]; if (tm < l[1] - 1.2) { this.done[k] = false; pl.chk.start({ id: M.check, reps: M.reps ? 2 : 0, holdMs: Math.min(M.holdMs || level().hold, 600) }, P.t); } } } }
     if (tm >= s.dur - 0.3) { this.ended = true; A.stopClip(); this.cast.bunnyShow('cheer'); A.sfx('party'); app.stage.confetti(W / 2, 240, 60); A.say('i_did'); }
