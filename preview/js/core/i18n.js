@@ -9,6 +9,7 @@ const TXT = {
   // hub
   title: ['Bunny Dash', 'الأرنب السريع'], sub: ['Move & Play', 'تحرّك والعب'],
   g_run: ['BUNNY RUN', 'سباق الأرنب'], g_copy: ['COPY THE BUNNY', 'قلّد الأرنب'], g_says: ['BUNNY SAYS', 'أرنوب بيقول'],
+  moreGames: ['More games', 'ألعاب كمان'], lessGames: ['Back to favourites', 'رجوع للمفضّلة'],
   g_songs: ['ARABIC SONGS', 'أغانينا'], d_songs: ['sing and move in Arabic', 'غنّي واتحرّك'],
   songsPick: ['Pick a song', 'اختار أغنية'],
   songStyle_music: ['Songs: with music', 'الأغاني: مع موسيقى'], songStyle_duf: ['Songs: duf only', 'الأغاني: بالدف فقط'], songStyle_voice: ['Songs: voice only (no music)', 'الأغاني: بالصوت فقط (بدون موسيقى)'],

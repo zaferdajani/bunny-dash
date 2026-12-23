@@ -9,7 +9,7 @@ import * as A from '../core/audio.js';
 
 export class Start {
   constructor(app, o) {
-    this.app = app; this.bunny = new Character('bunny'); this.step = A.audioState.unlocked && !o.fresh ? (o.step === 'code' ? 'code' : 'menu') : 'tap'; this.msg = ''; this.code = ''; this.busy = false; this.t = 0;
+    this.app = app; this.bunny = new Character('bunny'); this.step = A.audioState.unlocked && !o.fresh && app.welcomed ? (o.step === 'code' ? 'code' : 'menu') : 'tap'; this.msg = ''; this.code = ''; this.busy = false; this.t = 0;
     if (app.role === 'screen') {
       this.step = 'tv';
       const again = app.link.role === 'screen' && app.link.code && app.link.state !== 'off';   // back on the code screen: same number, still listening
@@ -45,14 +45,15 @@ export class Start {
     st.text(t('sub'), cx, 178, { size: 46, color: COL.purple });
     if (this.step === 'tap') {
       const s = 1 + 0.03 * Math.sin(this.t * 4);
-      if (st.button('start', t('start'), cx - 190 * s, 330 - 20 * (s - 1), 380 * s, 150, { color: COL.green, size: 78, icon: 'play' })) { A.unlock(); A.preloadSfx(['chime', 'star', 'pop', 'tick', 'jump', 'great', 'boop', 'party']); A.say('welcome'); A.playMusic('theme', 0.3, 'menu'); this.step = 'menu'; }
+      if (st.button('start', t('start'), cx - 190 * s, 330 - 20 * (s - 1), 380 * s, 150, { color: COL.green, size: 78, icon: 'play' })) { A.unlock(); A.preloadSfx(['chime', 'star', 'pop', 'tick', 'jump', 'great', 'boop', 'party']); A.say('welcome'); A.playMusic('theme', 0.3, 'menu'); this.step = 'menu'; this.app.welcomed = true; }
       if (st.useFocus && !st.focus) st.focus = 'start';
     } else if (this.step === 'menu') {
       const bw = 620, x = cx - bw / 2;
-      if (st.button('here', t('playHere'), x, 232, bw, 104, { color: COL.green, icon: 'camera', sub: t('playHereSub'), size: 36 })) this.playHere();
-      if (st.button('tv', t('useTv'), x, 352, bw, 92, { color: COL.blue, icon: 'family', sub: t('useTvSub'), size: 30 })) { this.step = 'code'; this.code = ''; this.msg = ''; }
-      if (st.button('nocam', t('noCam'), x, 460, bw / 2 - 10, 84, { color: COL.orange, sub: t('noCamSub'), size: 24 })) this.noCamera(false);
-      if (st.button('demo', t('demo'), x + bw / 2 + 10, 460, bw / 2 - 10, 84, { color: COL.purple, size: 28, icon: 'play' })) this.noCamera(true);
+      if (st.button('here', t('playHere'), x, 226, bw, 140, { color: COL.green, icon: 'play', sub: t('playHereSub'), size: 48 })) this.playHere();
+      if (st.button('tv', t('useTv'), x, 384, bw, 96, { color: COL.blue, icon: 'family', sub: t('useTvSub'), size: 30 })) { this.step = 'code'; this.code = ''; this.msg = ''; }
+      // for grown-ups trying it out: small, out of the children's way
+      if (st.button('nocam', t('noCam'), x, 500, bw / 2 - 10, 56, { color: '#b9c6d8', size: 20 })) this.noCamera(false);
+      if (st.button('demo', t('demo'), x + bw / 2 + 10, 500, bw / 2 - 10, 56, { color: '#b9c6d8', size: 20 })) this.noCamera(true);
       if (st.button('lang', lang.lang === 'ar' ? 'English' : 'عربي', 24, 24, 150, 60, { color: COL.pink, size: 30 })) { settings.lang = lang.lang === 'ar' ? 'en' : 'ar'; setLang(settings.lang); save(); }
       if (this.msg) st.text(this.msg, cx, 580, { size: 30, color: this.camFailed ? COL.red : COL.ink, maxW: 700 });
       st.panel(cx - 360, 620, 720, 70, { r: 20, fill: 'rgba(255,255,255,0.8)' });

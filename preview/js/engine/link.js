@@ -8,7 +8,7 @@ const PREFIX = 'bunnydash2-';
 
 export class Link {
   constructor() { this.state = 'off'; this.code = null; this.role = null; this.onMessage = null; this.onState = null; this.conn = null; this.peer = null; this.bc = null; this.sent = 0; }
-  _set(s) { if (this.state !== s) { this.state = s; this.onState && this.onState(s); } }
+  _set(s) { if (this.state !== s) { this.state = s; console.info('BD link', this.role, s); this.onState && this.onState(s); } }
   _got(m) { if (m && m.t === 'hello') { this._set('open'); if (this.role === 'screen') this._raw({ t: 'hello' }); return; } this.onMessage && this.onMessage(m); }
 
   async _loadPeer() {

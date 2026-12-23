@@ -32,7 +32,7 @@ export class Cast {
   // Bunny shows a move (MOVES id), a pack pose name, or a stick pose
   bunnyShow(what, token = '') {
     const b = this.bunny, m = typeof what === 'string' ? MOVES[what] : null;
-    this.bunnyStick = null;
+    this.bunnyStick = null; this.celebrateT = 0;
     if (m) {
       if (m.anim) b.show(m.anim, { anim: true, loop: m.loop, token, travel: what === 'left' ? -60 : what === 'right' ? 60 : 0 });
       else if (m.pose) b.show(m.pose, { token });
@@ -41,8 +41,10 @@ export class Cast {
     } else if (typeof what === 'string') { if (STICK[what]) this.bunnyStick = { pose: STICK[what] }; else b.show(what, { token, anim: !!(b.r && b.r.animations[what]) }); }
     else if (what) this.bunnyStick = { pose: what };
   }
+  bunnyCelebrate() { this.bunnyShow('clap'); this.celebrateT = 1.4; }
   bunnyIdle() { this.bunnyStick = null; this.bunny.show('idle_bounce', { anim: true, loop: true }); }
   update(dt) {
+    if (this.celebrateT > 0 && (this.celebrateT -= dt) <= 0) this.bunnyIdle();
     const b = this.bunny, s = this.bunnyStick;
     if (s) {
       if (s.keys) { const k = track(s.keys, this.app.stage.time - s.t0, s.loop); b.live(k.pose, { ox: k.ox, oy: k.oy, mouth: 'smile' }); }
