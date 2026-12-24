@@ -58,6 +58,8 @@ const TXT = {
   h_hskt: ['HEAD & TOES SONG', 'غنّية راس وكتاف'], h_feel: ['FEELINGS SONG', 'غنّية مشاعري'], h_copy: ['COPY BUNNY', 'قلّد الأرنب'], h_party: ['TOGETHER', 'مع بعض'],
   skel: ['camera picture', 'صورة الكاميرا'], flip: ['flip left/right', 'عكس يمين/شمال'], lang: ['Language', 'اللغة'], cam: ['Camera', 'الكاميرا'], camWide: ['back wide', 'خلفية واسعة'], camBack: ['back', 'خلفية'], camFront: ['front', 'أمامية'],
   session: ['Session', 'الجلسة'], min: ['min', 'د'], progress: ['Progress', 'التقدّم'], today: ['today', 'اليوم'], chars: ['Characters', 'الشخصيات'], myFace: ['My face', 'وجهي'],
+  tvFound: ['Your TV is connected. Starting…', 'التلفاز متصل. نبدأ…'],
+  mirroringHint: ['Already mirroring this screen to the TV? Go back and tap Play here: no number needed.', 'الشاشة معروضة على التلفاز؟ ارجعوا واضغطوا العب هنا: لا حاجة لرقم.'],
   faceHint: ['Put your child\'s face on the dancer. The photo stays on this device and is never sent anywhere.', 'ضعوا وجه طفلكم على الراقص. الصورة تبقى على هذا الجهاز ولا تُرسل لأي مكان.'],
   faceSelfie: ['Selfie camera', 'كاميرا السيلفي'], faceBack: ['Back camera', 'الكاميرا الخلفية'], facePhotos: ['From photos', 'من الصور'],
   faceRemove: ['Remove photo', 'حذف الصورة'], faceUse: ['Use my face', 'استخدم وجهي'], faceSave: ['Save', 'حفظ'],
