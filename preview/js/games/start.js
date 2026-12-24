@@ -25,7 +25,7 @@ export class Start {
     const app = this.app;
     if (app.demo && this.t > 0.2) { app.demo = false; app.useSim(app.players.n, true); app.goto('hub'); }
     // the phone is already on the TV (iPhone Screen Mirroring / AirPlay, Android screen share, HDMI): no number needed, just play
-    if (app.onTV && (this.step === 'menu' || this.step === 'code') && !this.busy) { this.tvT = (this.tvT || 0) + dt; this.msg = t('tvFound'); if (this.tvT > 1.5) this.playHere(); } else this.tvT = 0;
+    if ((app.onTV || app.mirrored) && (this.step === 'menu' || this.step === 'code') && !this.busy) { this.tvT = (this.tvT || 0) + dt; this.msg = t('tvFound'); if (this.tvT > 1.5) this.playHere(); } else this.tvT = 0;
     if (this.step === 'tv' && app.link.state === 'open' && app.source === 'link') { this.goT = (this.goT || 0) + dt; if (this.goT > 1.2) app.goto('hub'); }
   }
   async playHere() {
@@ -52,7 +52,7 @@ export class Start {
     } else if (this.step === 'menu') {
       const bw = 620, x = cx - bw / 2;
       if (st.button('here', t('playHere'), x, 226, bw, 140, { color: COL.green, icon: 'play', sub: t('playHereSub'), size: 48 })) this.playHere();
-      if (st.button('tv', t('useTv'), x, 384, bw, 96, { color: COL.blue, icon: 'family', sub: t(this.app.onTV ? 'tvFound' : 'useTvSub'), size: 30 })) { if (this.app.onTV) this.playHere(); else { this.step = 'code'; this.code = ''; this.msg = ''; } }
+      if (st.button('tv', t('useTv'), x, 384, bw, 96, { color: COL.blue, icon: 'family', sub: t(this.app.onTV || this.app.mirrored ? 'tvFound' : 'useTvSub'), size: 30 })) { if (this.app.onTV || this.app.mirrored) this.playHere(); else { this.step = 'code'; this.code = ''; this.msg = ''; } }
       // for grown-ups trying it out: small, out of the children's way
       if (st.button('nocam', t('noCam'), x, 500, bw / 2 - 10, 56, { color: '#b9c6d8', size: 20 })) this.noCamera(false);
       if (st.button('demo', t('demo'), x + bw / 2 + 10, 500, bw / 2 - 10, 56, { color: '#b9c6d8', size: 20 })) this.noCamera(true);
@@ -73,7 +73,7 @@ export class Start {
       });
       if (st.button('codeback', t('back'), cx - 300, 590, 180, 70, { color: COL.pink, size: 28 })) this.step = 'menu';
       // a phone browser can't tell that it is being mirrored: say what to do instead of typing a number
-      if (!this.app.onTV) st.text(t('mirroringHint'), cx, 706, { size: 20, stroke: false, maxW: 900 });
+      if (!this.app.onTV && !this.app.mirrored) st.text(t('mirroringHint'), cx, 706, { size: 20, stroke: false, maxW: 900 });
       if ('PresentationRequest' in window && st.button('cast', 'CAST', cx + 120, 590, 180, 70, { color: COL.purple, size: 28, icon: 'right' })) this.cast();
       if (this.msg) st.text(this.msg, cx, 676, { size: 22, stroke: false, color: COL.red });
     } else if (this.step === 'tv') {

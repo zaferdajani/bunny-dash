@@ -100,7 +100,7 @@ class App {
 
   goto(name, opts = {}) {
     if (this.scene && this.scene.exit) this.scene.exit();
-    A.stopVoice(); this.overlay = null;
+    A.stopVoice(); A.stopSfx(); this.overlay = null;
     const C = SCENES[name]; this.sceneName = name;
     if (!['start', 'hub', 'scan', 'parent', 'sensor'].includes(name)) { this.gameId = name; record(name, '_play'); for (const p of this.players.p) p.stars = 0; }
     this.scene = new C(this, Object.assign({ id: name }, opts));
@@ -168,7 +168,8 @@ async function boot() {
   loadRig('bunny');
   // native shells and tests talk to the game through these
   window.__bdSetTV = on => { app.onTV = !!on; document.documentElement.classList.toggle('bd-tv', !!on); };
-  if (document.documentElement.classList.contains('bd-tv')) app.onTV = true;   // the app found the TV before the game finished loading
+  if (document.documentElement.classList.contains('bd-tv')) app.onTV = true;
+  window.__bdMirrored = on => { app.mirrored = !!on; return app.mirrored; };   // the app reports Screen Mirroring   // the app found the TV before the game finished loading
   if (window.BDNative) { try { A.unlock(); } catch (e) { /* first touch will do it */ } }   // in the app sound needs no first touch
   window.__bdSound = () => A.soundState();
   window.__bdAudioWake = () => { try { A.unlock(); } catch (e) { /* ignore */ } };
