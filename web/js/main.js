@@ -15,6 +15,7 @@ import { Start } from './games/start.js';
 import { Hub } from './games/hub.js';
 import { Scan } from './games/scan.js';
 import { Parent } from './games/parent.js';
+import { Phone } from './games/phone.js';
 import { Run } from './games/run.js';
 import { Copy } from './games/copy.js';
 import { Sing } from './games/sing.js';
@@ -29,7 +30,7 @@ import { Sensor } from './games/sensor.js';
 import { autopilot } from './engine/autopilot.js';
 import { HandCursor, TrackTest } from './engine/handcursor.js';
 
-const SCENES = { start: Start, hub: Hub, scan: Scan, parent: Parent, run: Run, copy: Copy, says: Copy, hskt: Sing, feel: Sing, songs: Songs, dance: Dance, freeze: Dance,
+const SCENES = { phone: Phone, start: Start, hub: Hub, scan: Scan, parent: Parent, run: Run, copy: Copy, says: Copy, hskt: Sing, feel: Sing, songs: Songs, dance: Dance, freeze: Dance,
   exercise: Exercise, party: Party, bubbles: Bubbles, words: Bubbles, numbers: Numbers, calm: Calm, sensor: Sensor };
 const q = new URLSearchParams(location.search);
 
@@ -100,7 +101,7 @@ class App {
 
   goto(name, opts = {}) {
     if (this.scene && this.scene.exit) this.scene.exit();
-    A.stopVoice(); A.stopSfx(); this.overlay = null;
+    A.stopVoice(); A.stopSfx(); this.overlay = null; this.stage.setDesign(1280, 720);
     const C = SCENES[name]; this.sceneName = name;
     if (!['start', 'hub', 'scan', 'parent', 'sensor'].includes(name)) { this.gameId = name; record(name, '_play'); for (const p of this.players.p) p.stars = 0; }
     this.scene = new C(this, Object.assign({ id: name }, opts));

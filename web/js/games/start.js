@@ -24,6 +24,9 @@ export class Start {
     this.t += dt; this.bunny.show('wave', { anim: true, loop: true }); this.bunny.talk(A.voiceLevel()); this.bunny.update(dt);
     const app = this.app;
     if (app.demo && this.t > 0.2) { app.demo = false; app.useSim(app.players.n, true); app.goto('hub'); }
+    // an upright phone (not on a TV): Phone mode, the selfie camera and the bunny costume
+    const upright = innerHeight > innerWidth * 1.15 && !app.onTV && !app.mirrored;
+    if (upright && this.step === 'menu' && !app.noPhone && !this.busy) { app.goto('phone'); return; }
     // the phone is already on the TV (iPhone Screen Mirroring / AirPlay, Android screen share, HDMI): no number needed, just play
     if ((app.onTV || app.mirrored) && (this.step === 'menu' || this.step === 'code') && !this.busy) { this.tvT = (this.tvT || 0) + dt; this.msg = t('tvFound'); if (this.tvT > 1.5) this.playHere(); } else this.tvT = 0;
     if (this.step === 'tv' && app.link.state === 'open' && app.source === 'link') { this.goT = (this.goT || 0) + dt; if (this.goT > 1.2) app.goto('hub'); }
@@ -54,6 +57,7 @@ export class Start {
       if (st.button('here', t('playHere'), x, 226, bw, 140, { color: COL.green, icon: 'play', sub: t('playHereSub'), size: 48 })) this.playHere();
       if (st.button('tv', t('useTv'), x, 384, bw, 96, { color: COL.blue, icon: 'family', sub: t(this.app.onTV || this.app.mirrored ? 'tvFound' : 'useTvSub'), size: 30 })) { if (this.app.onTV || this.app.mirrored) this.playHere(); else { this.step = 'code'; this.code = ''; this.msg = ''; } }
       // for grown-ups trying it out: small, out of the children's way
+      if (innerHeight > innerWidth * 1.15 && st.button('pm_go', t('pmGo'), x, 160, bw, 56, { color: COL.orange, size: 24 })) { this.app.noPhone = false; this.app.goto('phone'); }
       if (st.button('nocam', t('noCam'), x, 500, bw / 2 - 10, 56, { color: '#b9c6d8', size: 20 })) this.noCamera(false);
       if (st.button('demo', t('demo'), x + bw / 2 + 10, 500, bw / 2 - 10, 56, { color: '#b9c6d8', size: 20 })) this.noCamera(true);
       if (st.button('lang', lang.lang === 'ar' ? 'English' : 'عربي', 24, 24, 150, 60, { color: COL.pink, size: 30 })) { settings.lang = lang.lang === 'ar' ? 'en' : 'ar'; setLang(settings.lang); save(); }

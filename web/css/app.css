@@ -6,4 +6,4 @@ html, body { margin: 0; height: 100%; background: #1d1630; overflow: hidden; ove
 /* the camera picture is only an input: it is never shown as a page element (the scan screen paints it into the canvas) */
 #cam { position: fixed; width: 2px; height: 2px; opacity: 0; pointer-events: none; left: 0; top: 0; }
 #rotate { display: none; position: fixed; inset: 0; background: #ff70a1; color: #fff; font: 600 30vw/1 system-ui; align-items: center; justify-content: center; z-index: 5; }
-@media (orientation: portrait) and (max-width: 700px) { #rotate { display: flex; } }
+/* an upright phone plays Phone mode, so it is never asked to turn sideways */
