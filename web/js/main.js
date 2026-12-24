@@ -100,7 +100,7 @@ class App {
 
   goto(name, opts = {}) {
     if (this.scene && this.scene.exit) this.scene.exit();
-    A.stopVoice(); this.overlay = null;
+    A.stopVoice(); A.stopSfx(); this.overlay = null;
     const C = SCENES[name]; this.sceneName = name;
     if (!['start', 'hub', 'scan', 'parent', 'sensor'].includes(name)) { this.gameId = name; record(name, '_play'); for (const p of this.players.p) p.stars = 0; }
     this.scene = new C(this, Object.assign({ id: name }, opts));

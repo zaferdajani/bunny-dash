@@ -54,8 +54,14 @@ export function sfx(name, vol = 1) {
   if (!ctx || !settings.sound) return;
   const p = 'sfx/' + name + '.m4a', t = performance.now();
   if (t - (lastSfx[name] || 0) < 70) return; lastSfx[name] = t;
-  if (buffers[p]) playBuf(buffers[p], sfxGain, { vol }); else load(p).then(b => { if (b && performance.now() - t < 250) playBuf(b, sfxGain, { vol }); });
+  const go = b => {   // an effect never runs past 2.5 s, and never carries over into the next screen
+    const src = playBuf(b, sfxGain, { vol }); if (!src) return; live.add(src); src.onended = () => live.delete(src);
+    if (b.duration > 2.5) { try { src.stop(ctx.currentTime + 2.5); } catch (e) { /* ignore */ } }
+  };
+  if (buffers[p]) go(buffers[p]); else load(p).then(b => { if (b && performance.now() - t < 250) go(b); });
 }
+const live = new Set();
+export function stopSfx() { for (const s of live) { try { s.stop(); } catch (e) { /* already stopped */ } } live.clear(); }
 export function preloadSfx(names) { if (ctx) names.forEach(n => load('sfx/' + n + '.m4a')); }
 
 // ---------- music ----------
