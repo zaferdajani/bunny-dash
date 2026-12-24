@@ -26,6 +26,7 @@ export class Stage {
     this.buttons = []; this.prevButtons = []; this.focus = null; this.pressed = null; this.pointer = { x: 0, y: 0, down: false, t0: 0, id: null };
     this.remotePress = []; this.parts = []; this.time = 0; this.dt = 0; this.calm = false; this.useFocus = false;
     this.onSwipe = null; this.onKey = null; this.onTap = null;
+    this.dw = W; this.dh = H;   // design size: 1280x720 for the TV games, 720x1280 for Phone mode
     const fit = () => this.resize();
     addEventListener('resize', fit); addEventListener('orientationchange', fit); this.resize();
     const pos = e => { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left - this.offX) / this.scale, y: (e.clientY - r.top - this.offY) / this.scale }; };
@@ -47,17 +48,18 @@ export class Stage {
       else if (this.onKey) this.onKey(k, e);
     });
   }
+  setDesign(w, h) { if (w !== this.dw || h !== this.dh) { this.dw = w; this.dh = h; this.resize(); } }
   resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1), cw = innerWidth, ch = innerHeight;
     this.cv.width = Math.round(cw * dpr); this.cv.height = Math.round(ch * dpr);
     this.cv.style.width = cw + 'px'; this.cv.style.height = ch + 'px';
-    this.scale = Math.min(cw / W, ch / H); this.offX = (cw - W * this.scale) / 2; this.offY = (ch - H * this.scale) / 2; this.dpr = dpr;
+    this.scale = Math.min(cw / this.dw, ch / this.dh); this.offX = (cw - this.dw * this.scale) / 2; this.offY = (ch - this.dh * this.scale) / 2; this.dpr = dpr;
   }
   begin(dt) {
     this.dt = dt; this.time += dt;
     const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1d1630'; g.fillRect(0, 0, this.cv.width, this.cv.height);
     const s = this.scale * this.dpr; g.setTransform(s, 0, 0, s, this.offX * this.dpr, this.offY * this.dpr);
-    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
+    g.save(); g.beginPath(); g.rect(0, 0, this.dw, this.dh); g.clip();
     this.prevButtons = this.buttons; this.buttons = [];
     for (const id of this.remotePress.splice(0)) this.pressed = id;
   }
@@ -81,9 +83,9 @@ export class Stage {
 
   // ---------- drawing helpers ----------
   cover(path, alpha = 1) {       // a full-stage background picture
-    const im = img(path), g = this.g; if (!im) { g.fillStyle = '#bfe6ff'; g.fillRect(0, 0, W, H); return; }
-    const s = Math.max(W / im.width, H / im.height), w = im.width * s, h = im.height * s;
-    g.globalAlpha = alpha; g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); g.globalAlpha = 1;
+    const im = img(path), g = this.g; const DW = this.dw, DH = this.dh; if (!im) { g.fillStyle = '#bfe6ff'; g.fillRect(0, 0, DW, DH); return; }
+    const s = Math.max(DW / im.width, DH / im.height), w = im.width * s, h = im.height * s;
+    g.globalAlpha = alpha; g.drawImage(im, (DW - w) / 2, (DH - h) / 2, w, h); g.globalAlpha = 1;
   }
   sprite(name, x, y, h, o = {}) { // a prop centred at x; y = its bottom (or centre with o.center)
     const im = prop(name), g = this.g; if (!im) return 0;
