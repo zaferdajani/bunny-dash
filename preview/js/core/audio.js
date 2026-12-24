@@ -16,7 +16,21 @@ export async function initAudio() {
   try { manifest = await (await fetch(BASE + 'voice-manifest.json')).json(); } catch (e) { /* TTS only */ }
 }
 // must be called from a tap / key press (browsers only start sound after a gesture)
+// iPhones mute web sound when the ring/silent switch is on, even inside the app, unless the page asks for the
+// "playback" audio session (iOS 16.4+) or a media element is playing (older iOS). Both are done here.
+let keepAlive = null;
+function playbackSession() {
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) { /* older iOS */ }
+  try {
+    if (!keepAlive) {
+      keepAlive = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
+      keepAlive.loop = true; keepAlive.setAttribute('playsinline', ''); keepAlive.volume = 0.01;
+    }
+    if (keepAlive.paused) { const p = keepAlive.play(); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) { /* ignore */ }
+}
 export function unlock() {
+  playbackSession();
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ctx = new AC();
@@ -33,12 +47,14 @@ export function unlock() {
   if (window.speechSynthesis) try { speechSynthesis.getVoices(); } catch (e) { /* ignore */ }
 }
 export const soundState = () => (ctx ? ctx.state : 'none');
+if (typeof window !== 'undefined') for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, () => { if (ctx && ctx.state !== 'running') { try { ctx.resume(); } catch (e) { /* ignore */ } } if (audioState.unlocked) playbackSession(); if (song && song.wantPlay && song.el.paused) { const p = song.el.play(); if (p && p.catch) p.catch(() => {}); } }, { passive: true, capture: true });
 export const now = () => (ctx ? ctx.currentTime : performance.now() / 1000);
 
 function load(path) {
   if (buffers[path] !== undefined) return Promise.resolve(buffers[path]);
   if (!loading[path]) loading[path] = fetch(BASE + path).then(r => { if (!r.ok) throw new Error(path); return r.arrayBuffer(); })
-    .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej))).then(buf => (buffers[path] = buf)).catch(() => (buffers[path] = null));
+    .then(b => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej))).then(buf => (buffers[path] = buf))
+    .catch(e => { console.warn('sound file failed', path, e); buffers[path] = null; setTimeout(() => { delete buffers[path]; delete loading[path]; }, 4000); return null; });   // try again in 4 s
   return loading[path];
 }
 function playBuf(buf, dest, { vol = 1, loop = false, rate = 1, when = 0, offset = 0 } = {}) {
@@ -76,6 +92,32 @@ export function playMusic(key, vol = 0.35, fallback = null) {
     if (b && music.key === key && !music.src) { music.src = playBuf(b, musicGain, { loop: true }); }
   });
 }
+// a whole song (the Arabic songs): streamed by a media element, never decoded into memory. The song's clock is the
+// element's own playing position, so the lyrics and Bunny follow exactly what is heard.
+let song = null;
+export function prepareSong(path) {
+  if (song && song.path === path) return song;
+  stopSong();
+  const el = new Audio(); el.preload = 'auto'; el.setAttribute('playsinline', ''); el.src = BASE + path;
+  song = { path, el, ready: false, failed: false };
+  const s = song;
+  el.addEventListener('canplay', () => { s.ready = true; });
+  el.addEventListener('error', () => { s.failed = true; console.warn('song failed', path); setTimeout(() => { if (song === s) { s.failed = false; el.load(); } }, 3000); });
+  el.load();
+  return song;
+}
+export const songReady = path => !!(song && song.path === path && song.ready);
+export function playSong(path, vol = 0.95, offset = 0) {
+  const s = prepareSong(path); playbackSession(); s.wantPlay = true;
+  try { s.el.volume = settings.music === false && settings.voice === false ? 0 : vol; s.el.currentTime = offset; } catch (e) { /* not seekable yet */ }
+  const p = s.el.play(); if (p && p.catch) p.catch(e => console.warn('song play', e));
+  return s.el;
+}
+export const songTime = () => (song && song.el ? song.el.currentTime : 0);
+export const songPlaying = () => !!(song && song.el && !song.el.paused && !song.el.ended);
+export function stopSong() { if (song) { song.wantPlay = false; try { song.el.pause(); } catch (e) { /* ignore */ } } }
+export function dropSong() { if (song) { try { song.el.pause(); song.el.removeAttribute('src'); song.el.load(); } catch (e) { /* ignore */ } song = null; } }
+
 // a sung song clip (one verse), started at an exact time so the game can follow the singing; rate > 1 = faster
 let clip = null;
 export function preloadClip(path) { if (ctx) load(path); }

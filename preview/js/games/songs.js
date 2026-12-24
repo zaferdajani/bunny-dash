@@ -48,15 +48,15 @@ export class Songs {
     if (o && o.song != null) this.choose(o.song);
   }
   playable = true;
-  exit() { A.stopClip(); }
+  exit() { A.dropSong(); }
   get song() { return SONGS[this.si]; }
   choose(i) {
     this.si = i; this.picking = false; this.li = -1; this.bi = -1; this.per = 0; this.moveBeat = null; this.ended = false; this.t0 = null; this.stars = [];
     this.path = songFile(this.song, settings.songStyle || 'music');
-    A.stopMusic(); A.preloadClip(this.path); this.wait = 0;
+    A.stopMusic(); A.prepareSong(this.path); this.wait = 0;
     this.cast.bunnyShow('wave');
   }
-  time() { if (window.__songClock != null) return window.__songClock; return this.t0 == null ? 0 : A.now() - this.t0; }
+  time() { if (window.__songClock != null) return window.__songClock; return this.t0 == null ? (this.paused || 0) : A.songTime(); }
   line() { return this.li >= 0 ? this.song.lines[this.li] : null; }
   move() { const l = this.line(); return l && l[3] && MOVES[l[3]] ? l[3] : null; }
   want(i) {
@@ -125,12 +125,12 @@ export class Songs {
     const app = this.app, P = app.players; this.cast.update(dt);
     if (this.picking) return;
     // everyone walked away: the song stops where it is and picks up from the same place when they come back
-    if (this.presence.update(dt)) { if (this.t0 != null) { this.paused = this.time(); A.stopClip(); this.t0 = null; this.resume = true; } return; }
+    if (this.presence.update(dt)) { if (this.t0 != null) { this.paused = this.time(); A.stopSong(); this.t0 = null; this.resume = true; } return; }
     if (this.ended) return;
     if (this.t0 == null) {
       this.wait += dt;
-      if (!A.hasClip(this.path)) A.preloadClip(this.path);   // the sound may have been locked when the song was picked
-      if (A.hasClip(this.path) && !A.speaking()) { this.t0 = A.playClip(this.path, 1, 0.95, this.resume ? Math.max(0, this.paused - 1) : Math.max(0, this.song.lines[0][0] - 3)); this.resume = false; }
+      A.prepareSong(this.path);
+      if (A.songReady(this.path) && !A.speaking()) { A.playSong(this.path, 0.95, this.resume ? Math.max(0, this.paused - 1) : Math.max(0, this.song.lines[0][0] - 3)); this.t0 = 1; this.resume = false; }
       return;
     }
     const s = this.song, tm = this.time();
@@ -139,7 +139,7 @@ export class Songs {
     this.beat(tm);
     const m = this.move(), l = this.line();
     if (m && tm <= l[1] + 1.2) for (let k = 0; k < P.n; k++) { const pl = P.p[k]; if (!this.done[k] && pl.lm) { const st = pl.chk.update(pl.lm, P.t, pl.events, pl.cls); if (st.done) { this.hit(k); record('songs', m, true); const M = MOVES[m]; if (tm < l[1] - 1.2) { this.done[k] = false; pl.chk.start({ id: M.check, reps: M.reps ? 2 : 0, holdMs: Math.min(M.holdMs || level().hold, 600) }, P.t); } } } }
-    if (tm >= s.dur - 0.3) { this.ended = true; A.stopClip(); this.cast.bunnyShow('cheer'); A.sfx('party'); app.stage.confetti(W / 2, 240, 60); A.say('i_did'); }
+    if (tm >= s.dur - 0.3) { this.ended = true; A.stopSong(); this.cast.bunnyShow('cheer'); A.sfx('party'); app.stage.confetti(W / 2, 240, 60); A.say('i_did'); }
   }
 
   drawPicker(g, st) {
