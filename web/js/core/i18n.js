@@ -57,7 +57,11 @@ const TXT = {
   assist: ['easy timing', 'توقيت سهل'], voice: ['voice', 'الصوت'], music: ['music', 'موسيقى'], sound: ['sounds', 'مؤثرات'], calmFx: ['calm visuals', 'مؤثرات هادئة'], words: ['big words', 'كلمات كبيرة'], crowns: ['crowns in battles', 'تيجان بالتحدّي'], helpers: ['Helpers', 'مساعدات'], audio: ['Sound', 'الصوت'],
   h_hskt: ['HEAD & TOES SONG', 'غنّية راس وكتاف'], h_feel: ['FEELINGS SONG', 'غنّية مشاعري'], h_copy: ['COPY BUNNY', 'قلّد الأرنب'], h_party: ['TOGETHER', 'مع بعض'],
   skel: ['camera picture', 'صورة الكاميرا'], flip: ['flip left/right', 'عكس يمين/شمال'], lang: ['Language', 'اللغة'], cam: ['Camera', 'الكاميرا'], camWide: ['back wide', 'خلفية واسعة'], camBack: ['back', 'خلفية'], camFront: ['front', 'أمامية'],
-  session: ['Session', 'الجلسة'], min: ['min', 'د'], progress: ['Progress', 'التقدّم'], today: ['today', 'اليوم'], chars: ['Characters', 'الشخصيات'], childName: ['Name', 'الاسم'],
+  session: ['Session', 'الجلسة'], min: ['min', 'د'], progress: ['Progress', 'التقدّم'], today: ['today', 'اليوم'], chars: ['Characters', 'الشخصيات'], myFace: ['My face', 'وجهي'],
+  faceHint: ['Put your child\'s face on the dancer. The photo stays on this device and is never sent anywhere.', 'ضعوا وجه طفلكم على الراقص. الصورة تبقى على هذا الجهاز ولا تُرسل لأي مكان.'],
+  faceSelfie: ['Selfie camera', 'كاميرا السيلفي'], faceBack: ['Back camera', 'الكاميرا الخلفية'], facePhotos: ['From photos', 'من الصور'],
+  faceRemove: ['Remove photo', 'حذف الصورة'], faceUse: ['Use my face', 'استخدم وجهي'], faceSave: ['Save', 'حفظ'],
+  faceSoon: ['The costume is loading…', 'جاري تحميل الزي…'], childName: ['Name', 'الاسم'],
   moves: ['Moves', 'الحركات'], mJump: ['jump', 'نط'], mDuck: ['duck', 'نزول'], mSide: ['sides', 'جوانب'], on: ['on', 'شغّال'], off: ['off', 'مطفي'], reset: ['Reset progress', 'تصفير التقدّم'],
   info: ['About & privacy', 'عن اللعبة'],
 };

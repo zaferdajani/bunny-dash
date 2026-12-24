@@ -6,6 +6,7 @@ import { KINDS, KIND_NAMES, loadRig } from '../render/cutout.js';
 import { MOVES } from '../core/rig.js';
 import { pick } from '../core/i18n.js';
 import * as A from '../core/audio.js';
+import { pickPhoto, findFace, cutFace, saveFace, clearFace, hasFace, faceImage, drawCostume, loadCostume, costumeHas } from '../core/face.js';
 
 export class Parent {
   constructor(app) { this.app = app; this.tab = 'set'; }
@@ -23,6 +24,7 @@ export class Parent {
     if (st.button('p_tab1', t('settings'), 150, 112, 220, 50, { color: this.tab === 'set' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'set';
     if (st.button('p_tab2', t('progress'), 380, 112, 220, 50, { color: this.tab === 'prog' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'prog';
     if (st.button('p_tab3', t('chars'), 610, 112, 220, 50, { color: this.tab === 'chars' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'chars';
+    if (st.button('p_tab4', t('myFace'), 840, 112, 220, 50, { color: this.tab === 'face' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) { this.tab = 'face'; loadCostume(); }
     if (this.tab === 'set') {
       const opt = (key, vals) => vals.map(v => [t(v.startsWith('lv_') ? v : v), settings[key] === v.replace('lv_', ''), () => { settings[key] = v.replace('lv_', ''); }]);
       this.row(t('level'), 176, opt('level', ['lv_little', 'lv_kid', 'lv_big']));
@@ -46,6 +48,7 @@ export class Parent {
       });
       if (!skills.length) st.text('—', W / 2, 330, { size: 40, stroke: false });
       if (st.button('p_reset', t('reset'), W / 2 - 150, 600, 300, 50, { color: '#b9c6d8', size: 20, hold: 1.2 })) resetProgress();
+    } else if (this.tab === 'face') { this.drawFace(g);
     } else {
       for (let i = 0; i < 4; i++) {
         const y = 190 + i * 104; g.fillStyle = PCOL[i]; g.beginPath(); g.arc(180, y + 40, 26, 0, Math.PI * 2); g.fill(); st.text(i + 1, 180, y + 42, { size: 26, color: '#fff', stroke: false });
@@ -59,6 +62,45 @@ export class Parent {
     if (st.button('p_back', t('back'), W - 310, 56, 170, 52, { color: COL.green, size: 24 })) app.closeOverlay();
     if (app.inputKind() === 'camera' && st.button('p_test', t('trackTest'), 350, 56, 230, 52, { color: COL.orange || '#ff9f1c', size: 20 })) app.test.start();
     if (app.inputKind() === 'camera' && st.button('p_scan', t('rescan'), 150, 56, 190, 52, { color: COL.teal, size: 20 })) { app.closeOverlay(); app.goto('scan', { next: 'hub' }); }
+  }
+  // "Wear my face": take a photo, line the face up, see it in the onesie, save it on this device only
+  drawFace(g) {
+    const st = this.app.stage, f = this.fs;
+    st.text(t('faceHint'), W / 2, 196, { size: 22, stroke: false, maxW: W - 300 });
+    if (st.button('pf_self', t('faceSelfie'), 150, 230, 230, 56, { color: COL.blue, size: 22 })) this.takeFace('user');
+    if (st.button('pf_back', t('faceBack'), 150, 296, 230, 56, { color: COL.blue, size: 22 })) this.takeFace('environment');
+    if (st.button('pf_lib', t('facePhotos'), 150, 362, 230, 56, { color: COL.blue, size: 22 })) this.takeFace(null);
+    if (hasFace() && st.button('pf_del', t('faceRemove'), 150, 560, 230, 52, { color: '#b9c6d8', size: 20, hold: 1 })) { clearFace(); settings.faceCostume = false; save(); this.fs = null; }
+    if (st.button('pf_use', `${t('faceUse')}: ${settings.faceCostume ? '✓' : '✗'}`, 150, 494, 230, 56, { color: settings.faceCostume ? COL.green : '#b9c6d8', size: 20 })) { settings.faceCostume = !settings.faceCostume; save(); }
+    if (this.busy) st.text('…', 270, 450, { size: 40, stroke: false });
+    // nudge buttons while a new photo is being lined up
+    if (f && f.bmp) {
+      const nb = (id, label, x, y, fn) => { if (st.button(id, label, x, y, 64, 56, { color: COL.teal, size: 28 })) { fn(); f.tile = cutFace(f.bmp, f.box, f.zoom, f.dx, f.dy); } };
+      nb('pf_zi', '+', 420, 560, () => { f.zoom = Math.max(0.5, f.zoom - 0.08); });
+      nb('pf_zo', '−', 494, 560, () => { f.zoom = Math.min(2.5, f.zoom + 0.08); });
+      nb('pf_l', '←', 568, 560, () => { f.dx += 0.04 * f.zoom; });
+      nb('pf_r', '→', 642, 560, () => { f.dx -= 0.04 * f.zoom; });
+      nb('pf_u', '↑', 716, 560, () => { f.dy += 0.04 * f.zoom; });
+      nb('pf_d', '↓', 790, 560, () => { f.dy -= 0.04 * f.zoom; });
+      if (st.button('pf_save', t('faceSave'), 880, 560, 200, 56, { color: COL.green, size: 24 })) { if (saveFace(f.tile)) { settings.faceCostume = true; save(); A.sfx('star'); } this.fs = null; }
+    }
+    // preview: the onesie clapping with the face (the new photo while lining up, else the saved one)
+    const C = loadCostume(), frames = C.sheets.clap, meta = C.meta.clap;
+    const face = f && f.tile ? f.tile : faceImage();
+    st.panel(420, 230, 660, 310, { r: 22, fill: '#f3ecff' });
+    if (f && f.tile) g.drawImage(f.tile, 450, 262, 200, 250);
+    if (frames && meta) {
+      const i = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9][Math.floor(this.app.stage.time * 6) % 10], im = frames[i];
+      if (im && im.complete && im.naturalWidth) { const h = 300, w = h * im.naturalWidth / im.naturalHeight; drawCostume(g, im, meta.face[i], 860 - w / 2, 234, w, h, face); }
+    } else st.text(t('faceSoon'), 860, 385, { size: 20, stroke: false, maxW: 380 });
+  }
+  async takeFace(facing) {
+    if (this.busy) return; this.busy = true;
+    try {
+      const bmp = await pickPhoto(facing); if (!bmp) return;
+      const box = await findFace(bmp);
+      this.fs = { bmp, box, zoom: box.auto ? 1 : 1.2, dx: 0, dy: 0 }; this.fs.tile = cutFace(bmp, box, this.fs.zoom, 0, 0);
+    } finally { this.busy = false; }
   }
   async cam(want) { settings.cam = want; const app = this.app; if (app.tracker && app.source === 'tracker') { try { await app.tracker.openCamera(want); } catch (e) { console.warn(e); } } if (app.role === 'screen') app.link.send({ t: 'cam', want }); }
 }
