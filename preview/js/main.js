@@ -168,6 +168,7 @@ async function boot() {
   loadRig('bunny');
   // native shells and tests talk to the game through these
   window.__bdSetTV = on => { app.onTV = !!on; document.documentElement.classList.toggle('bd-tv', !!on); };
+  if (document.documentElement.classList.contains('bd-tv')) app.onTV = true;   // the app found the TV before the game finished loading
   if (window.BDNative) { try { A.unlock(); } catch (e) { /* first touch will do it */ } }   // in the app sound needs no first touch
   window.__bdSound = () => A.soundState();
   window.__bdAudioWake = () => { try { A.unlock(); } catch (e) { /* ignore */ } };

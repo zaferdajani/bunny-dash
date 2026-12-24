@@ -10,6 +10,7 @@ import { Cast, hud, praise, Presence, endScreen, backdrop, GROUND } from './comm
 import { SONGS, BEATS, songFile } from '../core/songs_ar.js';
 import { DEMOS } from '../core/rig.js';
 import * as A from '../core/audio.js';
+import { drawCostume, loadCostume, costumeHas } from '../core/face.js';
 
 // Bunny is drawn, not a puppet: every move is a 10-frame key-frame sheet of Bunny made from her model sheet (same size,
 // same ground line in every frame), cut into frames. Each move plays its "in" frames over the first beat of its line,
@@ -110,9 +111,16 @@ export class Songs {
     if (intro.length && rel < inB) f = intro[Math.min(intro.length - 1, Math.floor(rel / inB * intro.length))];
     else { const ph = ((M.abs ? bp : rel - (intro.length ? inB : 0)) / M.beats) % 1, p = ph < 0 ? ph + 1 : ph; f = M.loop[Math.min(M.loop.length - 1, Math.floor(p * M.loop.length))]; }
     const im = F[f]; if (!im || !im.complete || !im.naturalWidth) return;
-    const h = 640, w = h * im.naturalWidth / im.naturalHeight;
+    const h = 640;
+    // the child's own face in the onesie, once every move of the song has a costume version
+    if (settings.faceCostume && this.costumeReady()) {
+      const C = loadCostume(), cf = C.sheets[M.sheet][f];
+      if (cf && cf.complete && cf.naturalWidth) { const w = h * cf.naturalWidth / cf.naturalHeight; drawCostume(g, cf, C.meta[M.sheet].face[f], 300 - w / 2, GROUND + 46 - h * FRAME_GROUND, w, h); return; }
+    }
+    const w = h * im.naturalWidth / im.naturalHeight;
     g.drawImage(im, 300 - w / 2, GROUND + 46 - h * FRAME_GROUND, w, h);
   }
+  costumeReady() { if (this._cr == null) { loadCostume(); } return (this._cr = Object.values(MOTION).every(m => costumeHas(m.sheet))); }
   update(dt) {
     const app = this.app, P = app.players; this.cast.update(dt);
     if (this.picking) return;
