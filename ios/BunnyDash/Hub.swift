@@ -157,10 +157,17 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
         guard !started else { return }
         started = true
         if Hub.demoTV { PoseCamera.shared.selfTest() }
+        // Screen Mirroring on or off: tell the game, so it skips the TV number and starts playing
+        NotificationCenter.default.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { [weak self] _ in self?.sendMirrored(); Hub.audioOn() }
         // ask for the camera once, up front, on the phone (so no question ever pops up on the TV)
         AVCaptureDevice.requestAccess(for: .video) { _ in
             DispatchQueue.main.async { self.load() }
         }
+    }
+    /// true while this phone's screen is shown on a TV (AirPlay Screen Mirroring or a cable)
+    static var mirrored: Bool { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.contains { $0.screen.isCaptured } || UIScreen.screens.count > 1 }
+    func sendMirrored() {
+        webView.evaluateJavaScript("window.__bdMirrored && window.__bdMirrored(\(Hub.mirrored ? "true" : "false"))", completionHandler: nil)
     }
     func load() {
         PoseCamera.shared.stop(); posePending = false; poseQueue.removeAll()
@@ -281,6 +288,7 @@ final class Hub: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDel
     // MARK: navigation
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         applyMode()
+        sendMirrored()
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) {   // one line in the log: did the packed game start?
             webView.evaluateJavaScript("location.protocol+' '+JSON.stringify(window.__bdState?window.__bdState():{started:false})+' native='+!!(window.BDNative&&window.BDNative.camera)+' sound='+(window.__bdSound?window.__bdSound():'?')+' err='+(window.app&&window.app.lastError||'')") { r, e in
                 NSLog("BD game: \(String(describing: r)) \(e.map { String(describing: $0) } ?? "")")

@@ -10,13 +10,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
-    // The phone gets the camera + controls. When Screen Mirroring is on, iOS hands us the TV as its own screen.
+    // Screen Mirroring shows this phone's screen on the TV, exactly like Safari does. The app no longer takes the TV
+    // as a separate screen: iOS's web engine treats a web view moved into a TV-only window as hidden and silences
+    // all of its sound (no music, songs or voice on the phone or the TV). Mirroring keeps the sound.
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
-        if connectingSceneSession.role == .windowExternalDisplayNonInteractive {
-            let c = UISceneConfiguration(name: "TV", sessionRole: connectingSceneSession.role)
-            c.delegateClass = TVSceneDelegate.self
-            return c
-        }
         let c = UISceneConfiguration(name: "Phone", sessionRole: connectingSceneSession.role)
         c.delegateClass = PhoneSceneDelegate.self
         return c

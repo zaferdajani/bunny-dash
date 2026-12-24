@@ -34,11 +34,6 @@
         <key>UISceneConfigurationName</key><string>Phone</string>
         <key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).PhoneSceneDelegate</string>
       </dict></array>
-      <key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key>
-      <array><dict>
-        <key>UISceneConfigurationName</key><string>TV</string>
-        <key>UISceneDelegateClassName</key><string>$(PRODUCT_MODULE_NAME).TVSceneDelegate</string>
-      </dict></array>
     </dict>
   </dict>
 </dict>
