@@ -258,7 +258,7 @@ export class Phone {
       g.restore();
     }
     else { g.fillStyle = '#2b2440'; g.fillRect(CAM.x, CAM.y, CAM.w, CAM.h); st.text(this.camErr || t('loading'), PW / 2, CAM.y + CAM.h / 2, { size: 30, color: '#fff', stroke: false, maxW: 600 }); }
-    if (this.lm && this.cc && performance.now() - this.ccAt < 600) this.ears(g, this.lm);
+    if (this.lm && this.cc && performance.now() - this.ccAt < 600) this.drawEars(g, this.lm);
     g.restore();
     g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); roundRect(g, CAM.x, CAM.y, CAM.w, CAM.h, 34); g.stroke();
     // stars
@@ -285,7 +285,7 @@ export class Phone {
     if (sc.width !== W || sc.height !== H) { sc.width = cc.width = W; sc.height = cc.height = H; this.noise = null; }
     const sg = sc.getContext('2d', { willReadFrequently: true }); sg.drawImage(v, 0, 0, W, H);
     const src = sg.getImageData(0, 0, W, H).data, cg = cc.getContext('2d'), out = cg.createImageData(W, H), o = out.data;
-    if (!this.noise) { this.noise = new Float32Array(W * H); for (let i = 0; i < W * H; i++) this.noise[i] = (Math.random() - 0.5) * 0.06; }
+    if (!this.noise) { this.noise = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) this.noise[y * W + x] = (((x >> 1) * 73856093 ^ (y >> 1) * 19349663) % 1000 / 1000 - 0.5) * 0.025; }   // a soft fleece grain, 2x2 blocks
     const ok = i => lm[i] && (lm[i].v ?? 1) > 0.35, X = i => lm[i].x * W, Y = i => lm[i].y * H;
     if (!ok(0) || !ok(11) || !ok(12)) return;
     // the face (the hood's opening) as an ellipse, from eyes, ears, nose and mouth
@@ -303,10 +303,10 @@ export class Phone {
     let lr = 0, lg = 0, lb = 0, n = 0, bodyL = 0, bn = 0; const md = mask.data, mw = mask.w;
     for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) { const p = (y * W + x) * 4; lr += src[p]; lg += src[p + 1]; lb += src[p + 2]; n++; if (md[(y * K) * mw + x * K] > 0.5) { bodyL += 0.299 * src[p] + 0.587 * src[p + 1] + 0.114 * src[p + 2]; bn++; } }
     lr /= n; lg /= n; lb /= n; const mx = Math.max(lr, lg, lb, 1); const tr_ = 0.82 + 0.18 * lr / mx, tg = 0.82 + 0.18 * lg / mx, tb = 0.82 + 0.18 * lb / mx;
-    const room = Math.min(1, Math.max(0.55, (0.299 * lr + 0.587 * lg + 0.114 * lb) / 150));   // a dim room gives a dimmer white
+    const room = Math.min(1, Math.max(0.78, (0.299 * lr + 0.587 * lg + 0.114 * lb) / 115));   // a dim room gives a dimmer white
     const mean = Math.max(20, bodyL / Math.max(1, bn));
     // brightness blurred over 6x6 blocks: big folds and shadows stay, small prints on the clothes disappear
-    const B = 6, GW = Math.ceil(W / B), GH = Math.ceil(H / B), lum = new Float32Array(GW * GH), cnt = new Float32Array(GW * GH);
+    const B = 3, GW = Math.ceil(W / B), GH = Math.ceil(H / B), lum = new Float32Array(GW * GH), cnt = new Float32Array(GW * GH);
     for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const p = (y * W + x) * 4, gi = ((y / B) | 0) * GW + ((x / B) | 0); lum[gi] += 0.299 * src[p] + 0.587 * src[p + 1] + 0.114 * src[p + 2]; cnt[gi]++; }
     for (let i = 0; i < lum.length; i++) lum[i] /= Math.max(1, cnt[i]);
     const lumAt = (x, y) => { const gx = Math.min(GW - 1.001, Math.max(0, x / B - 0.5)), gy = Math.min(GH - 1.001, Math.max(0, y / B - 0.5)), x0 = gx | 0, y0 = gy | 0, fx = gx - x0, fy = gy - y0;
@@ -329,7 +329,7 @@ export class Phone {
       const p = q * 4;
       let sh;
       if (hood > 0) sh = (1.04 - 0.16 * Math.max(0, hy) - 0.08 * hx * hx) * room + this.noise[q] * 0.6;   // the hood: lit from above, rounder at the sides
-      else { sh = 0.8 + 0.34 * (lumAt(x, y) / mean - 1); sh = Math.min(1.1, Math.max(0.6, sh)) * room + this.noise[q]; }
+      else { sh = 0.9 + 0.5 * (lumAt(x, y) / mean - 1); sh = Math.min(1.12, Math.max(0.62, sh)) * room + this.noise[q]; }
       if (e < 1.35) sh *= 0.9 + 0.1 * Math.min(1, (e - 1.18) / 0.17);                   // the hood's lip is thicker and a little shaded
       let r = 250, gg = 247, b = 250;
       const tx = (x - tcx) / trx, ty = (y - tcy) / try_, td = tx * tx + ty * ty;
@@ -340,7 +340,7 @@ export class Phone {
     this.hood = { fcx: fcx / W, fcy: fcy / H, frx: frx / W, fry: fry / H, hcy: hcy / H, hrx: hrx / W, hry: hry / H, roll, light: [tr_ * room, tg * room, tb * room] };
   }
   // bunny ears on the hood, shaded with the room's light, standing behind the head top
-  ears(g, lm) {
+  drawEars(g, lm) {
     const h = this.hood; if (!h) return;
     const top = this.P({ x: h.fcx, y: h.hcy - h.hry * 0.82 }), c = this.P({ x: h.fcx, y: h.hcy }), side = this.P({ x: h.fcx + h.hrx, y: h.hcy });
     const fw = Math.abs(side.x - c.x) * 1.15, [lr, lg, lb] = h.light, col = (r, gg, b, k = 1) => `rgb(${Math.round(Math.min(255, r * lr * k))},${Math.round(Math.min(255, gg * lg * k))},${Math.round(Math.min(255, b * lb * k))})`;
