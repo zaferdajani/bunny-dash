@@ -65,7 +65,10 @@ class App {
       this.tracker = this.tracker || (nativeCam ? new NativeTracker() : new Tracker(this.video));   // inside the app: the phone's own camera and tracking
     this.tracker.maxPeople = 4;
     if (!this.trackerHooked) { this.trackerHooked = true; this.tracker.onFrame(f => this.onFrame(f, 'tracker')); }
-    await this.tracker.start(settings.cam);
+    // playing on this phone's own screen (not on a TV): the selfie camera, so the camera faces the child who is
+    // looking at the screen. The TV setup keeps the wide back lens. A lens a grown-up picked always wins.
+    const phoneScreen = !this.onTV && !this.mirrored && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+    await this.tracker.start(settings.camChosen ? settings.cam : phoneScreen ? 'front' : settings.cam);
     this.useSource('tracker');
     return true;
   }

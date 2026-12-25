@@ -69,7 +69,7 @@ export class Tracker {
       this.vision = await import(VENDOR + 'mediapipe/vision_bundle.mjs');
       this.files = await this.vision.FilesetResolver.forVisionTasks(VENDOR + 'mediapipe/wasm');
     }
-    const opts = (url, d) => ({ baseOptions: { modelAssetPath: url, delegate: d }, runningMode: 'VIDEO', numPoses: this.maxPeople,
+    const opts = (url, d) => ({ baseOptions: { modelAssetPath: url, delegate: d }, runningMode: 'VIDEO', numPoses: this.maxPeople, outputSegmentationMasks: !!this.wantMask,
       minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 });
     let lmk = null;
     outer: for (const [k, url] of MODEL_TRIES(kind, only)) for (const d of ['GPU', 'CPU']) {
@@ -101,6 +101,11 @@ export class Tracker {
       const people = (res && res.landmarks ? res.landmarks : []).map(l => l.map(p => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })));
       this.fpsT.push(t0);
       const frame = { ts: t0, w: this.cam.w, h: this.cam.h, aspect: this.cam.w / this.cam.h, people, ms: took, model: this.model };
+      // the person's outline (Phone mode's costume): copied out, then the model's own copy is released
+      if (res && res.segmentationMasks && res.segmentationMasks.length) {
+        try { const m = res.segmentationMasks[0]; frame.mask = { w: m.width, h: m.height, data: m.getAsFloat32Array().slice() }; } catch (e) { /* no mask this frame */ }
+        for (const m of res.segmentationMasks) try { m.close(); } catch (e) { /* ignore */ }
+      }
       if (people.some(fullBody)) this.lastFull = t0;
       for (const fn of this.listeners) fn(frame);
       // model switching: "full" sees small, far bodies better; fall back to "lite" if this phone is too slow for it

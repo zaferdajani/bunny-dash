@@ -122,8 +122,8 @@ export class Scan {
     // which camera: back wide (default), back, or the front (selfie) camera; one press goes to the next
     if (app.source === 'tracker' && app.tracker) {
       const CAMS = ['wide', 'back', 'front'], name = { wide: 'camWide', back: 'camBack', front: 'camFront' };
-      if (st.button('camsw', '📷 ' + t(name[settings.cam] || 'camWide'), 112, 18, 250, 70, { color: COL.teal, size: 24 })) {
-        settings.cam = CAMS[(CAMS.indexOf(settings.cam) + 1) % CAMS.length]; save();
+      if (st.button('camsw', '📷 ' + t(name[app.tracker.cam && app.tracker.cam.how === 'user' ? 'front' : settings.cam] || 'camWide'), 112, 18, 250, 70, { color: COL.teal, size: 24 })) {
+        settings.cam = CAMS[(CAMS.indexOf(app.tracker.cam && app.tracker.cam.how === 'user' ? 'front' : settings.cam) + 1) % CAMS.length]; settings.camChosen = true; save();
         app.tracker.openCamera(settings.cam).catch(e => console.warn(e));
       }
       // while the scan is on screen the app may zoom in to frame the players well; games then keep that framing fixed
