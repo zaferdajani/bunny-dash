@@ -144,8 +144,8 @@ export class Phone {
       // the web camera, even inside the app: the live picture has to be drawn under the bunny costume
       if (app.tracker && app.tracker.on) app.tracker.stop();
       this.prevTracker = app.tracker;
-      const tr = this.tr = new Tracker(app.video); tr.maxPeople = 1;
-      tr.onFrame(f => { if (this.tr === tr) { app.source = 'phone'; app.lastFrame = f; this.lm = f.people && f.people[0] || null; this.frameAt = performance.now(); } });
+      const tr = this.tr = new Tracker(app.video); tr.maxPeople = 1; tr.wantMask = true;
+      tr.onFrame(f => { if (this.tr === tr) { app.source = 'phone'; app.lastFrame = f; this.lm = f.people && f.people[0] || null; this.frameAt = performance.now(); if (f.mask && this.lm) this.dress(f.mask, this.lm); } });
       await tr.start('front');
       this.camOk = true;
     } catch (e) { console.warn('phone camera', e); this.camErr = t('camFail'); }
@@ -253,10 +253,12 @@ export class Phone {
       const vc = this.vc || (this.vc = document.createElement('canvas'));
       if (vc.width !== f.vw || vc.height !== f.vh) { vc.width = f.vw; vc.height = f.vh; }
       vc.getContext('2d').drawImage(v, 0, 0, f.vw, f.vh);
-      g.save(); g.translate(CAM.x + CAM.w, 0); g.scale(-1, 1); g.drawImage(vc, f.ox - CAM.x, f.oy, f.vw * f.s, f.vh * f.s); g.restore();
+      g.save(); g.translate(CAM.x + CAM.w, 0); g.scale(-1, 1); g.drawImage(vc, f.ox - CAM.x, f.oy, f.vw * f.s, f.vh * f.s);
+      if (this.cc && performance.now() - this.ccAt < 600) { g.imageSmoothingQuality = 'high'; g.drawImage(this.cc, f.ox - CAM.x, f.oy, f.vw * f.s, f.vh * f.s); }
+      g.restore();
     }
     else { g.fillStyle = '#2b2440'; g.fillRect(CAM.x, CAM.y, CAM.w, CAM.h); st.text(this.camErr || t('loading'), PW / 2, CAM.y + CAM.h / 2, { size: 30, color: '#fff', stroke: false, maxW: 600 }); }
-    if (this.lm) this.costume(g, this.lm);
+    if (this.lm && this.cc && performance.now() - this.ccAt < 600) this.drawEars(g, this.lm);
     g.restore();
     g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); roundRect(g, CAM.x, CAM.y, CAM.w, CAM.h, 34); g.stroke();
     // stars
@@ -271,43 +273,89 @@ export class Phone {
     }
   }
 
-  // the bunny onesie, drawn on the child from their body points
-  costume(g, lm) {
-    const P = i => this.P(lm[i]), ok = i => V(lm, i);
-    if (!ok(11) || !ok(12) || !ok(0)) return;
-    const sL = P(11), sR = P(12), nose = P(0), S = Math.hypot(sL.x - sR.x, sL.y - sR.y);
-    const W = '#ffffff', OUT = '#8b6fc9', PINK = '#ffc2dc';
-    const limb = (a, b, w) => { g.lineCap = 'round'; g.strokeStyle = OUT; g.lineWidth = w + 8; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); g.strokeStyle = W; g.lineWidth = w; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); };
-    // body: from the shoulders down (to the hips when they are in view)
-    const hips = ok(23) && ok(24) ? [P(24), P(23)] : [{ x: sR.x, y: sR.y + S * 1.5 }, { x: sL.x, y: sL.y + S * 1.5 }];
-    g.fillStyle = W; g.strokeStyle = OUT; g.lineWidth = 6; g.beginPath();
-    g.moveTo(sR.x, sR.y - S * 0.08); g.lineTo(sL.x, sL.y - S * 0.08); g.lineTo(hips[1].x + S * 0.12, hips[1].y + S * 0.15); g.lineTo(hips[0].x - S * 0.12, hips[0].y + S * 0.15); g.closePath(); g.fill(); g.stroke();
-    const cx = (sL.x + sR.x + hips[0].x + hips[1].x) / 4, cy = (sL.y + sR.y) / 2 + (hips[0].y - sR.y) * 0.55;
-    g.fillStyle = PINK; g.beginPath(); g.ellipse(cx, cy, S * 0.33, (hips[0].y - sR.y) * 0.32, 0, 0, Math.PI * 2); g.fill();
-    // sleeves and gloves
-    for (const [s, e, w] of [[11, 13, 15], [12, 14, 16]]) {
-      const a = P(s); const b = ok(e) ? P(e) : null, c = ok(w) ? P(w) : null;
-      if (b) limb(a, b, S * 0.22); if (b && c) limb(b, c, S * 0.19);
-      if (c) { g.fillStyle = W; g.strokeStyle = OUT; g.lineWidth = 5; g.beginPath(); g.arc(c.x, c.y, S * 0.15, 0, Math.PI * 2); g.fill(); g.stroke(); }
+  // ---- the bunny onesie made from the child's own clothes ----
+  // The person outline from the body model marks every pixel of the child. Those pixels (minus the face and the
+  // hands) are recoloured into white fleece that keeps the real folds and shadows (the picture's own brightness)
+  // and the room's light colour, so it looks like a real hoodie onesie, legs and all. The hair becomes the hood.
+  // Made at half size in camera space, then drawn mirrored with the picture.
+  dress(mask, lm) {
+    const v = this.app.video; if (!v.videoWidth) return;
+    const K = 2, W = Math.round(mask.w / K), H = Math.round(mask.h / K);
+    const sc = this.sc || (this.sc = document.createElement('canvas')), cc = this.cc || (this.cc = document.createElement('canvas'));
+    if (sc.width !== W || sc.height !== H) { sc.width = cc.width = W; sc.height = cc.height = H; this.noise = null; }
+    const sg = sc.getContext('2d', { willReadFrequently: true }); sg.drawImage(v, 0, 0, W, H);
+    const src = sg.getImageData(0, 0, W, H).data, cg = cc.getContext('2d'), out = cg.createImageData(W, H), o = out.data;
+    if (!this.noise) { this.noise = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) this.noise[y * W + x] = (((x >> 1) * 73856093 ^ (y >> 1) * 19349663) % 1000 / 1000 - 0.5) * 0.025; }   // a soft fleece grain, 2x2 blocks
+    const ok = i => lm[i] && (lm[i].v ?? 1) > 0.35, X = i => lm[i].x * W, Y = i => lm[i].y * H;
+    if (!ok(0) || !ok(11) || !ok(12)) return;
+    // the face (the hood's opening) as an ellipse, from eyes, ears, nose and mouth
+    const ear = ok(7) && ok(8) ? Math.hypot(X(7) - X(8), Y(7) - Y(8)) : Math.hypot(X(11) - X(12), Y(11) - Y(12)) * 0.45;
+    const eyeY = ok(2) && ok(5) ? (Y(2) + Y(5)) / 2 : Y(0) - ear * 0.15, mouthY = ok(9) && ok(10) ? (Y(9) + Y(10)) / 2 : Y(0) + ear * 0.3;
+    const fcx = X(0), fcy = (eyeY + mouthY) / 2 + ear * 0.02, frx = ear * 0.47, fry = ear * 0.62;
+    const roll = ok(2) && ok(5) ? Math.atan2(Y(2) - Y(5), X(2) - X(5)) : 0, cr = Math.cos(-roll), sr = Math.sin(-roll);
+    // hands stay the child's own: a circle around each hand
+    const hands = [];
+    for (const [w, a, b] of [[15, 17, 19], [16, 18, 20]]) if (ok(w)) { const px = ok(a) && ok(b) ? (X(w) + X(a) + X(b)) / 3 : X(w), py = ok(a) && ok(b) ? (Y(w) + Y(a) + Y(b)) / 3 : Y(w); hands.push([px, py, Math.max(ear * 0.42, ok(b) ? Math.hypot(X(b) - X(w), Y(b) - Y(w)) * 1.15 : 0)]); }
+    // the tummy patch
+    const hipY = ok(23) && ok(24) ? (Y(23) + Y(24)) / 2 : (Y(11) + Y(12)) / 2 + ear * 2.6;
+    const tcx = (X(11) + X(12)) / 2, tcy = (Y(11) + Y(12)) / 2 + (hipY - (Y(11) + Y(12)) / 2) * 0.58, trx = Math.abs(X(11) - X(12)) * 0.3, try_ = (hipY - (Y(11) + Y(12)) / 2) * 0.36;
+    // the room's light: its average colour tints the white, and the child's own average brightness sets the shading
+    let lr = 0, lg = 0, lb = 0, n = 0, bodyL = 0, bn = 0; const md = mask.data, mw = mask.w;
+    for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) { const p = (y * W + x) * 4; lr += src[p]; lg += src[p + 1]; lb += src[p + 2]; n++; if (md[(y * K) * mw + x * K] > 0.5) { bodyL += 0.299 * src[p] + 0.587 * src[p + 1] + 0.114 * src[p + 2]; bn++; } }
+    lr /= n; lg /= n; lb /= n; const mx = Math.max(lr, lg, lb, 1); const tr_ = 0.82 + 0.18 * lr / mx, tg = 0.82 + 0.18 * lg / mx, tb = 0.82 + 0.18 * lb / mx;
+    const room = Math.min(1, Math.max(0.78, (0.299 * lr + 0.587 * lg + 0.114 * lb) / 115));   // a dim room gives a dimmer white
+    const mean = Math.max(20, bodyL / Math.max(1, bn));
+    // brightness blurred over 6x6 blocks: big folds and shadows stay, small prints on the clothes disappear
+    const B = 3, GW = Math.ceil(W / B), GH = Math.ceil(H / B), lum = new Float32Array(GW * GH), cnt = new Float32Array(GW * GH);
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const p = (y * W + x) * 4, gi = ((y / B) | 0) * GW + ((x / B) | 0); lum[gi] += 0.299 * src[p] + 0.587 * src[p + 1] + 0.114 * src[p + 2]; cnt[gi]++; }
+    for (let i = 0; i < lum.length; i++) lum[i] /= Math.max(1, cnt[i]);
+    const lumAt = (x, y) => { const gx = Math.min(GW - 1.001, Math.max(0, x / B - 0.5)), gy = Math.min(GH - 1.001, Math.max(0, y / B - 0.5)), x0 = gx | 0, y0 = gy | 0, fx = gx - x0, fy = gy - y0;
+      return (lum[y0 * GW + x0] * (1 - fx) + lum[y0 * GW + x0 + 1] * fx) * (1 - fy) + (lum[(y0 + 1) * GW + x0] * (1 - fx) + lum[(y0 + 1) * GW + x0 + 1] * fx) * fy; };
+    // the hood: a soft dome bigger than the head, around the face opening
+    const hcx = fcx, hcy = fcy - fry * 0.18, hrx = frx * 2.0, hry = fry * 1.62;
+    const y0 = Math.max(0, Math.floor(hcy - hry - 2)), y1 = Math.min(H, Math.ceil(hcy + hry + 2)), x0 = Math.max(0, Math.floor(hcx - hrx - 2)), x1 = Math.min(W, Math.ceil(hcx + hrx + 2));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const q = y * W + x; let m = md[(y * K) * mw + x * K];
+      let hood = 0, hx = 0, hy = 0;
+      if (y >= y0 && y < y1 && x >= x0 && x < x1) { const ax = (x - hcx) / hrx, ay = (y - hcy) / hry, hd = Math.sqrt(ax * ax + ay * ay); hx = ax; hy = ay; if (hd < 1) hood = Math.min(1, (1 - hd) / 0.12); }
+      if (hood > 0) m = Math.max(m, 0.3 + 0.7 * hood);
+      if (m < 0.3) continue;
+      let a = Math.min(1, (m - 0.3) / 0.35);
+      // face: fully clear inside, a soft edge where the hood's lip meets the skin
+      const dx = x - fcx, dy = y - fcy, ex = (dx * cr - dy * sr) / frx, ey = (dx * sr + dy * cr) / fry, e = Math.sqrt(ex * ex + ey * ey);
+      if (e < 1) continue; const lip = e < 1.18 ? (e - 1) / 0.18 : 1; a *= lip;
+      for (const [hx, hy, hr] of hands) { const d = Math.hypot(x - hx, y - hy) / hr; if (d < 1) { a *= Math.max(0, (d - 0.75) / 0.25); } }
+      if (a <= 0.01) continue;
+      const p = q * 4;
+      let sh;
+      if (hood > 0) sh = (1.04 - 0.16 * Math.max(0, hy) - 0.08 * hx * hx) * room + this.noise[q] * 0.6;   // the hood: lit from above, rounder at the sides
+      else { sh = 0.9 + 0.5 * (lumAt(x, y) / mean - 1); sh = Math.min(1.12, Math.max(0.62, sh)) * room + this.noise[q]; }
+      if (e < 1.35) sh *= 0.9 + 0.1 * Math.min(1, (e - 1.18) / 0.17);                   // the hood's lip is thicker and a little shaded
+      let r = 250, gg = 247, b = 250;
+      const tx = (x - tcx) / trx, ty = (y - tcy) / try_, td = tx * tx + ty * ty;
+      if (td < 1) { const k = Math.min(1, (1 - td) / 0.25); r = 250 - 6 * k; gg = 247 - 47 * k; b = 250 - 30 * k; }   // pink tummy, soft edge
+      o[p] = Math.min(255, r * tr_ * sh); o[p + 1] = Math.min(255, gg * tg * sh); o[p + 2] = Math.min(255, b * tb * sh); o[p + 3] = 255 * a;
     }
-    // bow tie
-    const nk = { x: (sL.x + sR.x) / 2, y: (sL.y + sR.y) / 2 + S * 0.04 };
-    g.fillStyle = '#ff4f8b'; for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(nk.x, nk.y); g.lineTo(nk.x + sg * S * 0.22, nk.y - S * 0.11); g.lineTo(nk.x + sg * S * 0.22, nk.y + S * 0.11); g.closePath(); g.fill(); }
-    g.beginPath(); g.arc(nk.x, nk.y, S * 0.06, 0, Math.PI * 2); g.fill();
-    // hood + ears around the face (the face itself stays the child's own)
-    const eyes = ok(2) && ok(5) ? [P(2), P(5)] : null, ears = ok(7) && ok(8) ? [P(7), P(8)] : null;
-    const roll = eyes ? Math.atan2(eyes[1].y - eyes[0].y, eyes[1].x - eyes[0].x) : 0;
-    const fw = ears ? Math.hypot(ears[0].x - ears[1].x, ears[0].y - ears[1].y) * 1.05 : S * 0.6;
-    const fc = { x: nose.x, y: (eyes ? (eyes[0].y + eyes[1].y) / 2 : nose.y) + fw * 0.05 };
-    const rx = fw * 0.54, ry = fw * 0.64, ring = fw * 0.15;
-    g.save(); g.translate(fc.x, fc.y); g.rotate(roll > Math.PI / 2 ? roll - Math.PI : roll < -Math.PI / 2 ? roll + Math.PI : roll);
-    for (const sg of [-1, 1]) {   // ears
-      g.save(); g.translate(sg * rx * 0.45, -ry - ring * 0.5); g.rotate(sg * 0.16);
-      g.fillStyle = W; g.strokeStyle = OUT; g.lineWidth = 6; g.beginPath(); g.ellipse(0, -fw * 0.5, fw * 0.2, fw * 0.62, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.fillStyle = PINK; g.beginPath(); g.ellipse(0, -fw * 0.5, fw * 0.1, fw * 0.48, 0, 0, Math.PI * 2); g.fill(); g.restore();
+    cg.putImageData(out, 0, 0); this.ccAt = performance.now();
+    this.hood = { fcx: fcx / W, fcy: fcy / H, frx: frx / W, fry: fry / H, hcy: hcy / H, hrx: hrx / W, hry: hry / H, roll, light: [tr_ * room, tg * room, tb * room] };
+  }
+  // bunny ears on the hood, shaded with the room's light, standing behind the head top
+  drawEars(g, lm) {
+    const h = this.hood; if (!h) return;
+    const top = this.P({ x: h.fcx, y: h.hcy - h.hry * 0.82 }), c = this.P({ x: h.fcx, y: h.hcy }), side = this.P({ x: h.fcx + h.hrx, y: h.hcy });
+    const fw = Math.abs(side.x - c.x) * 1.15, [lr, lg, lb] = h.light, col = (r, gg, b, k = 1) => `rgb(${Math.round(Math.min(255, r * lr * k))},${Math.round(Math.min(255, gg * lg * k))},${Math.round(Math.min(255, b * lb * k))})`;
+    g.save(); g.translate(top.x, top.y); g.rotate(-h.roll);
+    for (const sg of [-1, 1]) {
+      g.save(); g.translate(sg * fw * 0.34, fw * 0.08); g.rotate(sg * 0.2);
+      const L = fw * 1.25, Wd = fw * 0.27;
+      const gr = g.createLinearGradient(-Wd, 0, Wd, 0); gr.addColorStop(0, col(235, 232, 236, 0.86)); gr.addColorStop(0.5, col(252, 250, 252)); gr.addColorStop(1, col(235, 232, 236, 0.8));
+      g.shadowColor = 'rgba(40,30,60,0.25)'; g.shadowBlur = fw * 0.08; g.shadowOffsetY = fw * 0.03;
+      g.fillStyle = gr; g.beginPath(); g.ellipse(0, -L * 0.5, Wd, L * 0.55, 0, 0, Math.PI * 2); g.fill();
+      g.shadowColor = 'transparent';
+      const gi = g.createLinearGradient(0, -L, 0, 0); gi.addColorStop(0, col(255, 196, 214)); gi.addColorStop(1, col(240, 160, 188, 0.9));
+      g.fillStyle = gi; g.beginPath(); g.ellipse(0, -L * 0.5, Wd * 0.5, L * 0.42, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
     }
-    g.strokeStyle = OUT; g.lineWidth = ring + 10; g.beginPath(); g.ellipse(0, 0, rx + ring / 2, ry + ring / 2, 0, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = W; g.lineWidth = ring; g.beginPath(); g.ellipse(0, 0, rx + ring / 2, ry + ring / 2, 0, 0, Math.PI * 2); g.stroke();
     g.restore();
   }
 }
