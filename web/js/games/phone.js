@@ -5,7 +5,7 @@
 // Only the head, shoulders and hands are needed (an upright phone close to a child rarely sees the hips).
 import { COL } from '../render/stage.js';
 import { t, state as lang } from '../core/i18n.js';
-import { record } from '../core/settings.js';
+import { record, settings } from '../core/settings.js';
 import { Tracker } from '../engine/tracker.js';
 import * as A from '../core/audio.js';
 
@@ -37,36 +37,72 @@ const ROUND = [
   { id: 'jump', say: 'jump', word: ['JUMP', 'انط'] },
 ];
 const DANCE_S = 22;
+// cheers: a shuffled bag, so the same one never comes twice in a row
+const CHEERS = ['yay1', 'yay2', 'yay3', 'yay4', 'yay5', 'bravo1', 'bravo2', 'bravo3', 'great', 'highfive'];
+let bag = [];
+const cheer = () => { if (!bag.length) bag = CHEERS.slice().sort(() => Math.random() - 0.5); return bag.pop(); };
+// a short word clip for moves that have one (used once the child knows the move)
+const SHORT = { head: 'head', shoulders: 'shoulders', face: 'w_nose', jump: 'JUMP' };
+// how well this child knows each move: 0 = new (whole sentence), 1-2 = "Like this!", 3+ = Bunny just shows it
+const KNOW = 'bd2_know';
+function known(id) { try { return (JSON.parse(localStorage.getItem(KNOW) || '{}'))[id] || 0; } catch (e) { return 0; } }
+function learnt(id) { try { const k = JSON.parse(localStorage.getItem(KNOW) || '{}'); k[id] = (k[id] || 0) + 1; localStorage.setItem(KNOW, JSON.stringify(k)); } catch (e) { /* ignore */ } }
+
+// Bunny hears the child: a level meter on the microphone, on this device only. Nothing is recorded or sent.
+// Echo cancellation keeps Bunny's own voice from counting as the child's.
+export class Ears {
+  async start() {
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      const AC = window.AudioContext || window.webkitAudioContext; this.ac = new AC();
+      const src = this.ac.createMediaStreamSource(this.stream); this.an = this.ac.createAnalyser(); this.an.fftSize = 512; src.connect(this.an);
+      this.buf = new Float32Array(this.an.fftSize); this.floor = 0.01; this.level = 0; this.on = true; this.talkT = 0; this.quietT = 9;
+    } catch (e) { this.on = false; console.warn('no microphone', e && e.name); }
+    return this.on;
+  }
+  update(dt) {
+    if (!this.on) return false;
+    this.an.getFloatTimeDomainData(this.buf); let s = 0; for (const v of this.buf) s += v * v; const rms = Math.sqrt(s / this.buf.length);
+    this.level = this.level * 0.7 + rms * 0.3;
+    if (this.level < this.floor * 1.5) this.floor = this.floor * 0.98 + this.level * 0.02; else this.floor = Math.min(0.05, this.floor * 1.0005);
+    const loud = this.level > Math.max(0.02, this.floor * 3.2);
+    if (loud) { this.talkT += dt; this.quietT = 0; } else { this.quietT += dt; if (this.quietT > 0.6) this.talkT = 0; }
+    return this.talkT > 0.25;   // the child is talking
+  }
+  stop() { try { this.stream && this.stream.getTracks().forEach(t => t.stop()); this.ac && this.ac.close(); } catch (e) { /* ignore */ } this.on = false; }
+}
 
 // ---- the move check, from the head, shoulders and hands only; S = shoulder width ----
 const V = (lm, i) => lm && lm[i] && (lm[i].v ?? 1) > 0.35;
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export class UpperChecker {
-  start(id) { this.id = id; this.hold = 0; this.reps = 0; this.phase = 0; this.dirs = []; this.lastX = null; this.noseHist = []; this.done = false; }
+  start(id) { this.id = id; this.hold = 0; this.reps = 0; this.phase = 0; this.dirs = []; this.lastX = null; this.noseHist = []; this.done = false; this.near = false; this.close = false; this.newRep = 0; }
   update(lm, dt, tt) {
     if (this.done || !lm || !V(lm, 11) || !V(lm, 12) || !V(lm, 0)) { this.hold = Math.max(0, this.hold - dt); return this.done; }
     const L = lm[15], R = lm[16], sL = lm[11], sR = lm[12], nose = lm[0], S = Math.max(0.04, D(sL, sR));
     const hL = V(lm, 15), hR = V(lm, 16), both = hL && hR;
     const eyeY = V(lm, 2) && V(lm, 5) ? (lm[2].y + lm[5].y) / 2 : nose.y - 0.15 * S;
-    let on = false;
+    let on = false; this.near = false; this.close = S > 0.5;   // close = the child fills the picture: step back
+    const above = (h, sh) => h.y < sh.y - 0.1 * S;
     switch (this.id) {
-      case 'up': on = both && L.y < eyeY - 0.35 * S && R.y < eyeY - 0.35 * S; break;
-      case 'head': on = both && L.y < eyeY + 0.1 * S && R.y < eyeY + 0.1 * S && L.y > eyeY - 1.3 * S && R.y > eyeY - 1.3 * S && Math.abs((L.x + R.x) / 2 - nose.x) < 0.9 * S; break;
-      case 'face': on = (hL && D(L, nose) < 0.55 * S) || (hR && D(R, nose) < 0.55 * S); break;
+      case 'up': on = both && L.y < eyeY - 0.35 * S && R.y < eyeY - 0.35 * S; this.near = !on && hL && hR && above(L, sL) && above(R, sR); break;
+      case 'head': this.near = both && above(L, sL) && above(R, sR); on = both && L.y < eyeY + 0.1 * S && R.y < eyeY + 0.1 * S && L.y > eyeY - 1.3 * S && R.y > eyeY - 1.3 * S && Math.abs((L.x + R.x) / 2 - nose.x) < 0.9 * S; break;
+      case 'face': on = (hL && D(L, nose) < 0.55 * S) || (hR && D(R, nose) < 0.55 * S); this.near = !on && ((hL && D(L, nose) < 1.1 * S) || (hR && D(R, nose) < 1.1 * S)); break;
       case 'shoulders': on = both && D(L, sL) < 0.55 * S && D(R, sR) < 0.55 * S; break;
-      case 'wide': on = both && Math.abs(L.x - R.x) > 2.4 * S && Math.abs(L.y - sL.y) < 0.8 * S && Math.abs(R.y - sR.y) < 0.8 * S; break;
+      case 'wide': on = both && Math.abs(L.x - R.x) > 2.4 * S && Math.abs(L.y - sL.y) < 0.8 * S && Math.abs(R.y - sR.y) < 0.8 * S; this.near = !on && both && Math.abs(L.x - R.x) > 1.5 * S; break;
       case 'hug': on = both && D(L, sR) < 0.75 * S && D(R, sL) < 0.75 * S; break;
       case 'clap': {
         if (!both) break;
         const d = D(L, R) / S;
         if (this.phase === 0 && d < 0.45 && L.y < sL.y + 1.6 * S) this.phase = 1;
-        else if (this.phase === 1 && d > 0.9) { this.phase = 0; this.reps++; }
+        else if (this.phase === 1 && d > 0.9) { this.phase = 0; this.reps++; this.newRep = this.reps; }
         if (this.reps >= 3) this.done = true;
         return this.done;
       }
       case 'wave': {   // a hand up by the head going side to side
         const up = [hL && L.y < sL.y - 0.2 * S ? L : null, hR && R.y < sR.y - 0.2 * S ? R : null].filter(Boolean)[0];
         if (!up) return false;
+        this.near = this.dirs.length < 2;
         if (this.lastX != null) { const dx = up.x - this.lastX; if (Math.abs(dx) > 0.04 * S) { const s = Math.sign(dx); if (this.dirs[this.dirs.length - 1] !== s) this.dirs.push(s); this.lastX = up.x; } }
         else this.lastX = up.x;
         if (this.dirs.length >= 4) this.done = true;
@@ -95,6 +131,9 @@ export class Phone {
     for (const k of Object.keys(SHEET)) for (const i of SHEET[k][1]) bunnyFrame(SHEET[k][0], i);   // load Bunny's moves now
     this.phase = 'start'; this.pt = 0; this.i = -1; this.stars = 0; this.chk = new UpperChecker(); this.bursts = [];
     this.lm = null; this.camErr = null; this.motion = 0; this.lastLm = null;
+    this.pace = 3.5;   // seconds this child usually takes; Bunny waits and hints by it
+    this.hint = ''; this.hintT = 0; this.voiceHints = 0; this.listening = false; this.lostT = 0;
+    this.ears = new Ears(); if (settings.listen !== false) this.ears.start();
     A.playMusic('family', 0.18);
     this.openCamera();
   }
@@ -111,31 +150,61 @@ export class Phone {
       this.camOk = true;
     } catch (e) { console.warn('phone camera', e); this.camErr = t('camFail'); }
   }
-  exit() { if (this.tr) { this.tr.stop(); this.tr = null; } this.app.tracker = this.prevTracker || this.app.tracker; if (this.app.source === 'phone') this.app.source = 'none'; A.stopMusic(); }
+  exit() { this.ears.stop(); if (this.tr) { this.tr.stop(); this.tr = null; } this.app.tracker = this.prevTracker || this.app.tracker; if (this.app.source === 'phone') this.app.source = 'none'; A.stopMusic(); }
 
   next() {
     this.i++; this.pt = 0;
     if (this.i >= ROUND.length) { this.phase = 'dance'; A.playMusic('dance', 0.45); A.say('dance'); return; }
-    const m = ROUND[this.i]; this.phase = 'show'; this.chk.start(m.id); A.say(m.say);
+    const m = ROUND[this.i]; this.phase = 'show'; this.chk.start(m.id); this.hint = ''; this.voiceHints = 0; this.helped = false;
+    const k = known(m.id);
+    if (k === 0) A.say(m.say);                                   // new move: the whole sentence
+    else if (k < 3) A.say(SHORT[m.id] || 'says_show');           // knows it a little: the word, or "Like this!"
+    else A.sfx('pop');                                           // knows it well: Bunny just shows it
   }
+  // a short spoken tip, at most two per move and never on top of Bunny already talking
+  tip(text, key) { this.hint = text; this.hintT = 2.4; if (key && this.voiceHints < 2 && !A.speaking()) { A.say(key); this.voiceHints++; } }
   update(dt) {
-    this.pt += dt;
+    this.pt += dt; this.hintT = Math.max(0, this.hintT - dt);
     const lm = this.lm && performance.now() - (this.frameAt || 0) < 700 ? this.lm : null;
+    // Bunny listens: when the child starts talking, Bunny stops and waits, then carries on
+    const talking = this.ears.update(dt);
+    if (talking && !this.listening) { this.listening = true; if (A.speaking()) A.stopVoice(); }
+    else if (!talking && this.listening && this.ears.quietT > 0.8) { this.listening = false; if (this.phase === 'do') this.pt = Math.min(this.pt, this.pace); }
+    if (this.listening) return;   // the game waits while the child talks
+    // can't see the child for a while: say so once, kindly
+    this.lostT = lm ? 0 : this.lostT + dt;
+    if (this.lostT > 2.5 && this.phase === 'do' && !this.saidLost) { this.saidLost = true; this.tip(t('pmSee'), 'see'); }
+    if (lm) this.saidLost = false;
     // how much the child is moving (wrists and nose), for the dance
     if (lm && this.lastLm) { let s = 0; for (const k of [0, 15, 16]) if (V(lm, k) && V(this.lastLm, k)) s += D(lm[k], this.lastLm[k]); this.motion = this.motion * 0.9 + s * 0.1 / Math.max(dt, 0.016) * 0.016; }
     this.lastLm = lm;
     if (this.phase === 'start') { if (this.pt > 1.2 && (lm || this.pt > 6)) { A.say('hello'); this.phase = 'hello'; this.pt = 0; } return; }
     if (this.phase === 'hello') { if (this.pt > 2.5 && !A.speaking() || this.pt > 7) this.next(); return; }
-    if (this.phase === 'show') { if (this.pt > 0.8) { this.phase = 'do'; this.pt = 0; } return; }
+    // pace: quick children get a quicker game, slower ones more time and a hint before "good try"
+    const fast = this.pace < 2.2, slow = this.pace > 5;
+    if (this.phase === 'show') { if (this.pt > (fast ? 0.35 : slow ? 1.2 : 0.8)) { this.phase = 'do'; this.pt = 0; } return; }
     if (this.phase === 'do') {
-      const m = ROUND[this.i];
-      if (this.chk.update(lm, dt, this.app.stage.time)) {
-        this.stars++; record('phone', m.id, true); this.burst(); A.sfx('star'); if (!A.speaking()) A.say(['yay1', 'yay2', 'yay3', 'yay4', 'yay5'][this.stars % 5]);
-        this.phase = 'yay'; this.pt = 0;
-      } else if (this.pt > 9) { record('phone', m.id, false); A.say('try'); this.phase = 'yay'; this.pt = 0; }
+      const m = ROUND[this.i], c = this.chk;
+      if (c.update(lm, dt, this.app.stage.time)) {
+        this.stars++; record('phone', m.id, true); learnt(m.id); this.burst(); A.sfx('star');
+        this.pace = this.pace * 0.7 + Math.max(0.8, this.pt) * 0.3;
+        if (!A.speaking()) A.say(cheer());
+        this.phase = 'yay'; this.pt = 0; this.hint = '';
+      } else {
+        // react to what the camera sees
+        if (c.newRep) { const n = c.newRep; c.newRep = 0; if (n < 3) A.say('n' + n); this.hint = `${n}…`; this.hintT = 1.2; }   // count the claps along with the child
+        else if (lm && c.close && this.hintT <= 0 && this.pt > 1.2) this.tip(t('pmBack'), 'step_back');
+        else if (lm && c.near && this.hintT <= 0 && this.pt > 1) {
+          const H = { up: [t('pmHigher'), 'tip_arms'], head: [t('pmOnHead'), 'onhead'], face: [t('pmNose'), 'w_nose'], wide: [t('pmWider'), 'm_wide'], wave: [t('pmSide'), null] }[m.id];
+          if (H) this.tip(H[0], H[1]);
+        }
+        const helpAt = Math.max(3.5, this.pace * 1.4), giveUp = Math.max(8, this.pace * 2.6);
+        if (!this.helped && this.pt > helpAt) { this.helped = true; this.tip(t('pmTogether'), 'together'); }   // Bunny does it with them
+        if (this.pt > giveUp) { record('phone', m.id, false); this.pace = this.pace * 0.7 + giveUp * 0.3; A.say('try'); this.phase = 'yay'; this.pt = 0; this.hint = ''; }
+      }
       return;
     }
-    if (this.phase === 'yay') { if (this.pt > 1.6) this.next(); return; }
+    if (this.phase === 'yay') { if (this.pt > (fast ? 1.0 : slow ? 2.0 : 1.5)) this.next(); return; }
     if (this.phase === 'dance') {
       if (this.motion > 0.012 && Math.random() < dt * 3) { this.burst(0.5); if (Math.random() < 0.3) this.stars++; }
       if (this.pt > DANCE_S) { this.phase = 'end'; this.pt = 0; A.stopMusic(); A.sfx('party'); A.say('i_did'); this.burst(1.5); }
@@ -162,7 +231,7 @@ export class Phone {
     // ---- Bunny and the word at the top ----
     const m = ROUND[this.i], key = this.phase === 'dance' ? 'dance' : this.phase === 'end' ? 'dance' : m && (this.phase === 'show' || this.phase === 'do') ? m.id : 'idle';
     const [sheet, loop, sp] = SHEET[key] || SHEET.idle, fi = loop[Math.floor(st.time / sp) % loop.length], bf = bunnyFrame(sheet, fi);
-    if (bf) { const h = 360, w = h * bf.naturalWidth / bf.naturalHeight; g.drawImage(bf, 140 - w / 2, 372 - h * (523 / 560), w, h); }
+    if (bf) { const h = this.helped && this.phase === 'do' ? 390 : 360, w = h * bf.naturalWidth / bf.naturalHeight; g.drawImage(bf, 140 - w / 2, 372 - h * (523 / 560), w, h); }
     st.panel(270, 70, 426, 250, { r: 30, fill: 'rgba(255,255,255,0.95)', border: COL.purple });
     let word = '', sub = '';
     if (this.phase === 'start' || this.phase === 'hello') { word = rtl ? 'يلّا نلعب!' : 'LET’S PLAY!'; sub = this.lm ? '' : t('pmSee'); }
@@ -170,7 +239,9 @@ export class Phone {
     else if (this.phase === 'dance') { word = rtl ? 'ارقص معي!' : 'DANCE WITH ME!'; sub = `${Math.max(0, Math.ceil(DANCE_S - this.pt))}`; }
     else if (this.phase === 'end') { word = rtl ? 'برافو!' : 'YOU DID IT!'; sub = `⭐ ${this.stars}`; }
     st.text(word, 483, 170, { size: word.length > 12 ? 46 : 62, color: COL.ink, stroke: false, maxW: 400 });
-    if (sub) st.text(sub, 483, 260, { size: 30, color: COL.purple, stroke: false, maxW: 400 });
+    if (this.listening) sub = t('pmListen');
+    else if (this.hint && this.hintT > 0) sub = this.hint;
+    if (sub) st.text(sub, 483, 260, { size: 30, color: this.listening ? COL.green : COL.purple, stroke: false, maxW: 400 });
     // progress ring under the word while the child is doing it
     if (this.phase === 'do') { g.fillStyle = '#e8e0ff'; g.fillRect(320, 296, 326, 14); g.fillStyle = COL.green; g.fillRect(320, 296, 326 * this.chk.progress(), 14); }
     // ---- the live picture, with the bunny costume on the child ----
