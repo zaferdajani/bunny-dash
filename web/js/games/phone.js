@@ -247,7 +247,14 @@ export class Phone {
     // ---- the live picture, with the bunny costume on the child ----
     g.save(); g.beginPath(); roundRect(g, CAM.x, CAM.y, CAM.w, CAM.h, 34); g.clip();
     const v = this.app.video; this._f = this.fit(); const f = this._f;
-    if (this.camOk && v.readyState >= 2) { g.save(); g.translate(CAM.x + CAM.w, 0); g.scale(-1, 1); g.drawImage(v, f.ox - CAM.x, f.oy, f.vw * f.s, f.vh * f.s); g.restore(); }
+    if (this.camOk && v.readyState >= 2) {
+      // Safari ignores a mirrored canvas when it draws a live video (WebKit bug 244199), so the frame is first copied
+      // into a plain canvas, and that copy is drawn mirrored: the same mirror image on every phone and browser
+      const vc = this.vc || (this.vc = document.createElement('canvas'));
+      if (vc.width !== f.vw || vc.height !== f.vh) { vc.width = f.vw; vc.height = f.vh; }
+      vc.getContext('2d').drawImage(v, 0, 0, f.vw, f.vh);
+      g.save(); g.translate(CAM.x + CAM.w, 0); g.scale(-1, 1); g.drawImage(vc, f.ox - CAM.x, f.oy, f.vw * f.s, f.vh * f.s); g.restore();
+    }
     else { g.fillStyle = '#2b2440'; g.fillRect(CAM.x, CAM.y, CAM.w, CAM.h); st.text(this.camErr || t('loading'), PW / 2, CAM.y + CAM.h / 2, { size: 30, color: '#fff', stroke: false, maxW: 600 }); }
     if (this.lm) this.costume(g, this.lm);
     g.restore();
