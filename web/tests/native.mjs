@@ -21,7 +21,7 @@ await page.waitForFunction('window.app && window.__bdStep');
 const step = s => page.evaluate(x => window.__bdStep(x, 1 / 30), s);
 await step(0.3);
 await page.evaluate(() => window.__bdPress('start')); await step(0.3);
-await page.evaluate(() => window.__bdPress('here')); await step(0.2);
+await page.evaluate(() => window.__bdPress('start')); await step(0.2);
 await new Promise(r => setTimeout(r, 300)); await step(0.2);
 let st = await page.evaluate(() => ({ scene: app.sceneName, source: app.source, native: !!(app.tracker && app.tracker.native), on: app.tracker && app.tracker.on }));
 assert.deepEqual(st, { scene: 'scan', source: 'tracker', native: true, on: true }, 'camera start goes through the app: ' + JSON.stringify(st));

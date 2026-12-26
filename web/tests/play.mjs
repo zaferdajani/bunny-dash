@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { open } from './shot.mjs';
-const URL0 = process.env.BD_URL || 'http://localhost:8123/index.html?nosw';
+const URL0 = process.env.BD_URL || 'http://localhost:8123/index.html?nosw&nocam';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null; if (shots) fs.mkdirSync(shots, { recursive: true });
 let passed = 0; const fails = [];
 async function game(name, { id = name, players = 1, auto = true, max = 200, lang = 'en', check, each, prep, shotAt }) {

@@ -5,7 +5,7 @@ import { t, pick } from '../core/i18n.js';
 import { settings, save } from '../core/settings.js';
 import * as A from '../core/audio.js';
 
-// The first screen shows six favourites as big pictures; "More games" opens the rest. Fewer choices for little ones.
+// The first page shows six favourites as big pictures; a round arrow turns to the rest. Fewer choices for little ones.
 export const FAVS = ['run', 'copy', 'songs', 'hskt', 'numbers', 'dance'];
 export const GAMES = [
   { id: 'run', color: '#4dc46b', icon: 'log', cat: ['move'], min: 1 },
@@ -31,6 +31,7 @@ export class Hub {
     for (let i = 0; i < 4; i++) loadRig(settings.chars[i]);
     this.chars = [0, 1, 2, 3].map(i => new Character(settings.chars[i]));
     this.bunny = new Character('bunny');
+    for (const gm of GAMES) prop(gm.icon);   // both pages' pictures load now, so no tile is ever blank
     if (app.breakDue) { app.breakDue = false; app.sessionSec = 0; this.breakMsg = true; A.say('break'); }
   }
   playable = false;
@@ -62,37 +63,36 @@ export class Hub {
       if (st.button('pc_no', ar ? `خليه ${n}` : `Keep ${n}`, W / 2 + 20, 380, 360, 96, { color: '#b9c6d8', size: 30 })) { this.asked = seen + ':' + n; A.sfx('tick'); }
       return;
     }
-    st.text(t('title'), 180, 50, { size: 54, color: COL.pink, sw: 12 });
-    // who is playing
-    st.text(t('players'), 452, 30, { size: 22, color: COL.ink });
-    for (let k = 1; k <= 4; k++) if (st.button('n' + k, String(k), 390 + (k - 1) * 66, 46, 58, 52, { color: k === n ? COL.green : '#b9c6d8', size: 30, r: 16 })) { app.setPlayers(k); A.sfx('tick'); }
+    // top: home, the players' faces (tap a face to pick another character), and the grown-ups gear (hold)
+    if (st.button('home', '', 18, 18, 84, 76, { icon: 'home', color: COL.pink })) app.goto('start');
     for (let i = 0; i < n; i++) {
-      const x = 700 + i * 96;
-      if (st.button('ch' + i, '', x, 14, 86, 86, { color: PCOL[i], r: 24, remote: true })) { settings.chars[i] = KINDS[(KINDS.indexOf(settings.chars[i]) + 1) % KINDS.length]; save(); loadRig(settings.chars[i]); A.sfx('pop'); }
-      g.save(); g.beginPath(); st.rrect(x + 5, 14 + 5, 76, 76, 20); g.clip(); g.fillStyle = '#fff'; g.fillRect(x, 14, 90, 90);
+      const x = W / 2 - n * 48 + i * 96;
+      if (st.button('ch' + i, '', x, 14, 86, 86, { color: PCOL[i], r: 43, remote: true })) { settings.chars[i] = KINDS[(KINDS.indexOf(settings.chars[i]) + 1) % KINDS.length]; save(); loadRig(settings.chars[i]); A.sfx('pop'); }
+      g.save(); g.beginPath(); g.arc(x + 43, 57, 37, 0, Math.PI * 2); g.clip(); g.fillStyle = '#fff'; g.fillRect(x, 14, 90, 90);
       this.chars[i].draw(g, x + 43, 14 + 172, 190, { shadow: false }); g.restore();
     }
-    if (app.inputKind() === 'camera' && st.button('scan', '', W - 286, 18, 84, 76, { icon: 'camera', color: COL.teal })) app.goto('scan', { next: 'hub' });
-    if (st.button('tvb', '', W - 194, 18, 84, 76, { icon: 'right', color: COL.purple })) app.goto('start', { fresh: false });
     if (st.button('gear', '', W - 102, 18, 84, 76, { icon: 'gear', color: '#9ad7ff', hold: 1 })) app.openParent();
-    // tiles: five across, picture on top, name and a few words under it; a short last row sits in the middle
-    const LIST = this.all ? GAMES : GAMES.filter(gm => FAVS.includes(gm.id)).sort((a, b) => FAVS.indexOf(a.id) - FAVS.indexOf(b.id));
-    const cols = this.all ? 5 : 3, tw = this.all ? 238 : 370, th = this.all ? 166 : 236, gx = this.all ? 12 : 26, gy = this.all ? 10 : 24, y0 = 118, rows = Math.ceil(LIST.length / cols);
-    const big = this.all ? 1 : 1.35;
-    if (st.button('more', this.all ? t('lessGames') : t('moreGames'), W / 2 - 160, H - 66, 320, 54, { color: this.all ? COL.pink : COL.purple, size: 26 })) { this.all = !this.all; A.sfx('tick'); }
+    // the games: big pictures with a short name, two pages (favourites first), round arrows to turn the page
+    const favs = GAMES.filter(gm => FAVS.includes(gm.id)).sort((a, b) => FAVS.indexOf(a.id) - FAVS.indexOf(b.id));
+    const page = this.page || 0, LIST = page ? GAMES.filter(gm => !FAVS.includes(gm.id)) : favs;
+    const cols = page ? 4 : 3, tw = page ? 240 : 318, th = page ? 236 : 250, gx = 26, gy = 26, rows = Math.ceil(LIST.length / cols), y0 = 128;
+    const big = page ? 1.15 : 1.35;
     LIST.forEach((gm, i) => {
       const row = Math.floor(i / cols), inRow = row === rows - 1 ? LIST.length - cols * (rows - 1) : cols, x0 = (W - (tw * inRow + gx * (inRow - 1))) / 2;
       const x = x0 + (i % cols) * (tw + gx), y = y0 + row * (th + gy), locked = n < gm.min;
-      if (st.button('g_' + gm.id, '', x, y, tw, th, { color: gm.color, r: 30, alpha: locked ? 0.55 : 1 })) this.open(gm);
+      if (st.button('g_' + gm.id, '', x, y, tw, th, { color: gm.color, r: 34, alpha: locked ? 0.55 : 1 })) this.open(gm);
       const bob = Math.sin(this.t * 2 + i) * 4;
       g.save(); g.globalAlpha = locked ? 0.55 : 1;
-      g.fillStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.arc(x + tw / 2, y + 62 * big, 50 * big, 0, Math.PI * 2); g.fill();
-      st.spriteFit(gm.icon, x + tw / 2, y + 62 * big + bob, 88 * big, 84 * big);
-      st.text(t('h_' + gm.id) === 'h_' + gm.id ? t('g_' + gm.id) : t('h_' + gm.id), x + tw / 2, y + th - 52 * big, { size: 24 * big, color: '#fff', stroke: 'rgba(0,0,0,0.28)', sw: 6, maxW: tw - 20 });
-      st.text(t('d_' + gm.id), x + tw / 2, y + th - 23 * big, { size: 18 * big, color: '#fff', stroke: 'rgba(0,0,0,0.22)', sw: 4, maxW: tw - 24 });
-      if (gm.min > 1) st.text('2-4', x + tw - 36, y + 26, { size: 22, color: '#fff', stroke: 'rgba(0,0,0,0.3)', sw: 5 });
+      g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(x + tw / 2, y + th * 0.42, 62 * big, 0, Math.PI * 2); g.fill();
+      st.spriteFit(gm.icon, x + tw / 2, y + th * 0.42 + bob, 104 * big, 100 * big);
+      st.text(t('h_' + gm.id) === 'h_' + gm.id ? t('g_' + gm.id) : t('h_' + gm.id), x + tw / 2, y + th - 34, { size: 26 * big, color: '#fff', stroke: 'rgba(0,0,0,0.28)', sw: 6, maxW: tw - 24 });
+      if (gm.min > 1) st.text('👥', x + tw - 34, y + 34, { size: 30, stroke: false });
       g.restore();
     });
+    const ar = W / 2 - 41;
+    if (page === 0 && st.button('pg_next', '', W - 112, H / 2 + 20, 92, 92, { icon: 'right', color: COL.purple, r: 46 })) { this.page = 1; A.sfx('tick'); }
+    if (page === 1 && st.button('pg_back', '‹', 20, H / 2 + 20, 92, 92, { color: COL.purple, r: 46, size: 64 })) { this.page = 0; A.sfx('tick'); }
+    for (let k = 0; k < 2; k++) { g.fillStyle = k === page ? COL.purple : 'rgba(255,255,255,0.8)'; g.beginPath(); g.arc(ar + 30 + k * 22, H - 24, 7, 0, Math.PI * 2); g.fill(); }
     if (st.useFocus && !st.focus) st.focus = 'g_run';
     if (this.msgT > 0) { st.panel(W / 2 - 330, 320, 660, 90); st.text(this.msg, W / 2, 366, { size: 32, stroke: false, maxW: 620 }); }
     if (this.breakMsg) {

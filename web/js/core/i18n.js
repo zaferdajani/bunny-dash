@@ -57,7 +57,7 @@ const TXT = {
   assist: ['easy timing', 'توقيت سهل'], voice: ['voice', 'الصوت'], music: ['music', 'موسيقى'], sound: ['sounds', 'مؤثرات'], calmFx: ['calm visuals', 'مؤثرات هادئة'], words: ['big words', 'كلمات كبيرة'], crowns: ['crowns in battles', 'تيجان بالتحدّي'], helpers: ['Helpers', 'مساعدات'], audio: ['Sound', 'الصوت'],
   h_hskt: ['HEAD & TOES SONG', 'غنّية راس وكتاف'], h_feel: ['FEELINGS SONG', 'غنّية مشاعري'], h_copy: ['COPY BUNNY', 'قلّد الأرنب'], h_party: ['TOGETHER', 'مع بعض'],
   skel: ['camera picture', 'صورة الكاميرا'], flip: ['flip left/right', 'عكس يمين/شمال'], lang: ['Language', 'اللغة'], cam: ['Camera', 'الكاميرا'], camWide: ['back wide', 'خلفية واسعة'], camBack: ['back', 'خلفية'], camFront: ['front', 'أمامية'],
-  session: ['Session', 'الجلسة'], min: ['min', 'د'], progress: ['Progress', 'التقدّم'], today: ['today', 'اليوم'], chars: ['Characters', 'الشخصيات'], myFace: ['My face', 'وجهي'],
+  session: ['Session', 'الجلسة'], min: ['min', 'د'], progress: ['Progress', 'التقدّم'], today: ['today', 'اليوم'], chars: ['Characters', 'الشخصيات'], myFace: ['My face', 'وجهي'], playSetup: ['Play setup', 'طريقة اللعب'], setTab: ['Settings', 'الإعدادات'], howPlay: ['How to play', 'كيف نلعب'],
   pmSee: ['Stand where the camera sees you', 'وقّف وين الكاميرا بتشوفك'], pmDo: ['Do it like Bunny!', 'اعمل مثل أرنوب!'], pmYay: ['Yay!', 'برافو!'],
   pmTV: ['TV games', 'ألعاب التلفاز'],
   pmListen: ['I’m listening…', 'عم بسمعك…'], listen: ['Bunny listens', 'أرنوب بيسمع'], pmBack: ['Step back a little', 'ارجع لورا شوي'], pmHigher: ['Higher! ⬆', 'لفوق أكثر! ⬆'],
