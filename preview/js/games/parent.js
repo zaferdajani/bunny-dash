@@ -9,7 +9,7 @@ import * as A from '../core/audio.js';
 import { pickPhoto, findFace, cutFace, saveFace, clearFace, hasFace, faceImage, drawCostume, loadCostume, costumeHas } from '../core/face.js';
 
 export class Parent {
-  constructor(app) { this.app = app; this.tab = 'set'; }
+  constructor(app) { this.app = app; this.tab = 'play'; }
   update() {}
   row(label, y, items) {   // items: [text, active, fn]
     const st = this.app.stage; st.text(label, 150, y + 26, { size: 24, stroke: false, align: 'left', maxW: 230 });
@@ -21,11 +21,21 @@ export class Parent {
     g.fillStyle = 'rgba(40,30,70,0.55)'; g.fillRect(0, 0, W, H);
     st.panel(110, 40, W - 220, H - 80);
     st.text(t('settings'), W / 2, 84, { size: 38, color: COL.purple, stroke: false });
-    if (st.button('p_tab1', t('settings'), 150, 112, 220, 50, { color: this.tab === 'set' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'set';
-    if (st.button('p_tab2', t('progress'), 380, 112, 220, 50, { color: this.tab === 'prog' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'prog';
-    if (st.button('p_tab3', t('chars'), 610, 112, 220, 50, { color: this.tab === 'chars' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'chars';
-    if (st.button('p_tab4', t('myFace'), 840, 112, 220, 50, { color: this.tab === 'face' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) { this.tab = 'face'; loadCostume(); }
-    if (this.tab === 'set') {
+    if (st.button('p_tab0', t('playSetup'), 150, 112, 172, 50, { color: this.tab === 'play' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'play';
+    if (st.button('p_tab1', t('setTab'), 330, 112, 172, 50, { color: this.tab === 'set' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'set';
+    if (st.button('p_tab2', t('progress'), 510, 112, 172, 50, { color: this.tab === 'prog' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'prog';
+    if (st.button('p_tab3', t('chars'), 690, 112, 172, 50, { color: this.tab === 'chars' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) this.tab = 'chars';
+    if (st.button('p_tab4', t('myFace'), 870, 112, 172, 50, { color: this.tab === 'face' ? COL.purple : '#b9c6d8', size: 20, r: 14 })) { this.tab = 'face'; loadCostume(); }
+    if (this.tab === 'play') {
+      this.row(t('players'), 186, [1, 2, 3, 4].map(k => [String(k), P.n === k, () => app.setPlayers(k)]));
+      const go = (id, label, y, color, fn) => { if (st.button(id, label, 400, y, 520, 64, { color, size: 26 })) { A.sfx('tick'); this.app.overlay = null; fn(); } };
+      st.text(t('howPlay'), 150, 290, { size: 24, stroke: false, align: 'left', maxW: 230 });
+      go('ps_scan', t('rescan'), 266, COL.teal, () => app.startCamera().then(() => app.goto('scan', { next: 'hub' })).catch(() => {}));
+      go('ps_tv', t('useTv'), 344, COL.blue, () => app.goto('start', { step: 'code' }));
+      go('ps_nocam', t('noCam'), 422, '#8fa3bf', () => { app.useSim(1, false); app.goto('hub'); });
+      go('ps_demo', t('demo'), 500, '#8fa3bf', () => { app.useSim(Math.max(2, P.n), true); app.goto('hub'); });
+      st.text(t('useTvSub'), 660, 590, { size: 20, stroke: false, maxW: 700 });
+    } else if (this.tab === 'set') {
       const opt = (key, vals) => vals.map(v => [t(v.startsWith('lv_') ? v : v), settings[key] === v.replace('lv_', ''), () => { settings[key] = v.replace('lv_', ''); }]);
       this.row(t('level'), 176, opt('level', ['lv_little', 'lv_kid', 'lv_big']));
       this.row(t('speed'), 236, opt('speed', ['slow', 'normal', 'fast']));
