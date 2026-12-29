@@ -5,7 +5,7 @@ import { W, H, COL, PCOL } from '../render/stage.js';
 import { t, pick } from '../core/i18n.js';
 import { settings, save } from '../core/settings.js';
 import { fullBody } from '../engine/tracker.js';
-import { Cast, GROUND } from './common.js';
+import { Cast, GROUND, musicButton } from './common.js';
 import * as A from '../core/audio.js';
 
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32], [27, 29], [28, 30], [15, 19], [16, 20]];
@@ -119,12 +119,16 @@ export class Scan {
       if (this.step === 'find') { P.resetCalibration(); this.set('still'); } else if (this.step === 'done') app.goto(this.next); else this.set(STEPS[STEPS.indexOf(this.step) + 1]);
     }
     if (st.button('back', '', 22, 18, 78, 70, { icon: 'home', color: COL.blue })) app.goto('hub');
+    musicButton(app, W - 100, 18, 78, 70);
     // which camera: back wide (default), back, or the front (selfie) camera; one press goes to the next
     if (app.source === 'tracker' && app.tracker) {
       const CAMS = ['wide', 'back', 'front'], name = { wide: 'camWide', back: 'camBack', front: 'camFront' };
-      if (st.button('camsw', '📷 ' + t(name[app.tracker.cam && app.tracker.cam.how === 'user' ? 'front' : settings.cam] || 'camWide'), 112, 18, 250, 70, { color: COL.teal, size: 24 })) {
-        settings.cam = CAMS[(CAMS.indexOf(app.tracker.cam && app.tracker.cam.how === 'user' ? 'front' : settings.cam) + 1) % CAMS.length]; settings.camChosen = true; save();
-        app.tracker.openCamera(settings.cam).catch(e => console.warn(e));
+      const now = app.camNow || settings.cam;
+      if (st.button('camsw', '📷 ' + t(name[now] || 'camWide'), 112, 18, 250, 70, { color: COL.teal, size: 24 })) {
+        const next = app.phoneScreen ? (now === 'front' ? 'back' : 'front') : CAMS[(CAMS.indexOf(now) + 1) % CAMS.length];
+        app.camNow = next;
+        if (app.phoneScreen) app.camThisTime = next; else { settings.cam = next; save(); }   // phone screen: this session only
+        app.tracker.openCamera(next).catch(e => console.warn(e));
       }
       // while the scan is on screen the app may zoom in to frame the players well; games then keep that framing fixed
       if (app.tracker.native) app.tracker.autoZoom(true);

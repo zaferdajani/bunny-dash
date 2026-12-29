@@ -67,8 +67,13 @@ class App {
     if (!this.trackerHooked) { this.trackerHooked = true; this.tracker.onFrame(f => this.onFrame(f, 'tracker')); }
     // playing on this phone's own screen (not on a TV): the selfie camera, so the camera faces the child who is
     // looking at the screen. The TV setup keeps the wide back lens. A lens a grown-up picked always wins.
+    // playing on this phone's own screen: always the selfie camera, or the child could never see the game.
+    // The lens setting (wide back by default) is only for TV setups, where the phone faces the room.
+    // The camera button on the scan screen can switch lens for this session only; that is never saved.
     const phoneScreen = !this.onTV && !this.mirrored && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
-    await this.tracker.start(settings.camChosen ? settings.cam : phoneScreen ? 'front' : settings.cam);
+    this.phoneScreen = phoneScreen;
+    this.camNow = phoneScreen ? (this.camThisTime || 'front') : settings.cam;
+    await this.tracker.start(this.camNow);
     this.useSource('tracker');
     return true;
   }

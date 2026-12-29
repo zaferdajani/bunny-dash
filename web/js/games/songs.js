@@ -130,7 +130,7 @@ export class Songs {
     if (this.t0 == null) {
       this.wait += dt;
       A.prepareSong(this.path);
-      if (A.songReady(this.path) && !A.speaking()) { A.playSong(this.path, 0.95, this.resume ? Math.max(0, this.paused - 1) : Math.max(0, this.song.lines[0][0] - 3)); this.t0 = 1; this.resume = false; }
+      if (A.songReady(this.path) && !A.speaking()) { A.playSong(this.path, 0.95, this.resume ? Math.max(0, this.paused - 1) : 0); this.t0 = 1; this.resume = false; }
       return;
     }
     const s = this.song, tm = this.time();

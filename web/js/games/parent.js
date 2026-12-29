@@ -112,5 +112,5 @@ export class Parent {
       this.fs = { bmp, box, zoom: box.auto ? 1 : 1.2, dx: 0, dy: 0 }; this.fs.tile = cutFace(bmp, box, this.fs.zoom, 0, 0);
     } finally { this.busy = false; }
   }
-  async cam(want) { settings.cam = want; settings.camChosen = true; const app = this.app; if (app.tracker && app.source === 'tracker') { try { await app.tracker.openCamera(want); } catch (e) { console.warn(e); } } if (app.role === 'screen') app.link.send({ t: 'cam', want }); }
+  async cam(want) { const app = this.app; settings.cam = want; app.camNow = want; if (app.phoneScreen) app.camThisTime = want; if (app.tracker && app.source === 'tracker') { try { await app.tracker.openCamera(want); } catch (e) { console.warn(e); } } if (app.role === 'screen') app.link.send({ t: 'cam', want }); }
 }

@@ -4,6 +4,7 @@
 // Never a fail: a move that doesn't come within a few seconds gets "good try" and the next one.
 // Only the head, shoulders and hands are needed (an upright phone close to a child rarely sees the hips).
 import { COL } from '../render/stage.js';
+import { musicButton } from './common.js';
 import { t, state as lang } from '../core/i18n.js';
 import { record, settings } from '../core/settings.js';
 import { Tracker } from '../engine/tracker.js';
@@ -267,6 +268,7 @@ export class Phone {
     // ---- buttons ----
     const by = this.H - 94; st.text(`⭐ ${this.stars}`, 620, by + 36, { size: 40, color: COL.orange });
     if (st.button('pm_home', '', 24, by, 84, 76, { color: COL.pink, icon: 'home', r: 22 })) this.app.goto('start');
+    musicButton(this.app, PW - 108, 24);
     if (this.phase === 'end') {
       if (st.button('pm_again', t('again'), 150, by, 220, 76, { color: COL.green, size: 30 })) this.app.goto('phone');
       if (st.button('pm_tv', t('pmTV'), 384, by, 200, 76, { color: COL.blue, size: 24 })) { this.app.noPhone = true; this.app.goto('start'); }

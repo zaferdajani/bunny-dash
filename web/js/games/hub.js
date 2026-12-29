@@ -4,6 +4,7 @@ import { Character, KINDS, KIND_NAMES, loadRig } from '../render/cutout.js';
 import { t, pick } from '../core/i18n.js';
 import { settings, save } from '../core/settings.js';
 import * as A from '../core/audio.js';
+import { musicButton } from './common.js';
 
 // The first page shows six favourites as big pictures; a round arrow turns to the rest. Fewer choices for little ones.
 export const FAVS = ['run', 'copy', 'songs', 'hskt', 'numbers', 'dance'];
@@ -72,6 +73,7 @@ export class Hub {
       this.chars[i].draw(g, x + 43, 14 + 172, 190, { shadow: false }); g.restore();
     }
     if (st.button('gear', '', W - 102, 18, 84, 76, { icon: 'gear', color: '#9ad7ff', hold: 1 })) app.openParent();
+    musicButton(app, W - 196, 18);
     // the games: big pictures with a short name, two pages (favourites first), round arrows to turn the page
     const favs = GAMES.filter(gm => FAVS.includes(gm.id)).sort((a, b) => FAVS.indexOf(a.id) - FAVS.indexOf(b.id));
     const page = this.page || 0, LIST = page ? GAMES.filter(gm => !FAVS.includes(gm.id)) : favs;
