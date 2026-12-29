@@ -109,7 +109,8 @@ export function prepareSong(path) {
 export const songReady = path => !!(song && song.path === path && song.ready);
 export function playSong(path, vol = 0.95, offset = 0) {
   const s = prepareSong(path); playbackSession(); s.wantPlay = true;
-  try { s.el.volume = settings.music === false && settings.voice === false ? 0 : vol; s.el.currentTime = offset; } catch (e) { /* not seekable yet */ }
+  s.vol = vol;
+  try { s.el.volume = settings.music === false ? 0 : vol; s.el.currentTime = offset; } catch (e) { /* not seekable yet */ }
   const p = s.el.play(); if (p && p.catch) p.catch(e => console.warn('song play', e));
   return s.el;
 }
@@ -218,6 +219,7 @@ export function updateAudio(dt) {
   const want = (!settings.music || music.paused) ? 0 : music.vol * (speaking() ? 0.3 : 1);
   musicGain.gain.value += (want - musicGain.gain.value) * Math.min(1, dt * 6);
   if (music.key && !music.src) { const b = buffers['music/' + music.key + '.m4a']; if (b) music.src = playBuf(b, musicGain, { loop: true }); else if (b === undefined) { const k = music.key, f = music.fallback; music.key = null; playMusic(k, music.vol, f); } }
+  if (song && song.el && song.vol != null) { const v = settings.music === false ? 0 : song.vol; if (Math.abs(song.el.volume - v) > 0.01) try { song.el.volume = v; } catch (e) { /* iOS ignores volume */ } song.el.muted = settings.music === false; }
   if (voice.src && now() > voice.until + 0.3) voice.src = null;        // a clip whose end was never reported
   if (!voice.src && !ttsOn() && voice.queue.length) next();
 }

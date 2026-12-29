@@ -4,7 +4,7 @@ import { W, H, COL, PCOL } from '../render/stage.js';
 import { Character, loadRig } from '../render/cutout.js';
 import { P as STICK, MOVES, DEMOS, track } from '../core/rig.js';
 import { t, pick, rtl } from '../core/i18n.js';
-import { settings, record, level } from '../core/settings.js';
+import { settings, record, level, save } from '../core/settings.js';
 import * as A from '../core/audio.js';
 
 export const GROUND = 632;
@@ -87,6 +87,14 @@ export class Cast {
   cheer(i) { this.glow[i] = 1; this.mood[i] = 1.4; }
 }
 
+// ---------- music on / off: one tap, on every main screen ----------
+export function musicButton(app, x, y, w = 84, h = 76) {
+  const st = app.stage, on = settings.music !== false;
+  if (st.button('music', on ? '🎵' : '🔇', x, y, w, h, { color: on ? COL.teal : '#a7a3b8', size: 38, r: 22 })) {
+    settings.music = !on; save();
+  }
+}
+
 // ---------- HUD ----------
 export function hud(app, o = {}) {
   const st = app.stage, P = app.players;
@@ -98,6 +106,7 @@ export function hud(app, o = {}) {
   }
   if (st.button('back', '', 22, 18, 78, 70, { icon: 'home', color: COL.blue, noFocus: false })) app.goto('hub');
   if (st.button('gear', '', W - 100, 18, 78, 70, { icon: 'gear', color: '#9ad7ff', hold: 1 })) app.openParent();
+  musicButton(app, W - 188, 18, 78, 70);
   if (o.did && st.button('did', '', W - 100, H - 96, 78, 74, { icon: 'thumb', color: COL.yellow })) return 'did';
   return null;
 }

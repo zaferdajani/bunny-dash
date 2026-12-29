@@ -9,6 +9,7 @@ import { t, state as lang, setLang } from '../core/i18n.js';
 import { settings, save } from '../core/settings.js';
 import { newCode } from '../engine/link.js';
 import * as A from '../core/audio.js';
+import { musicButton } from './common.js';
 
 export class Start {
   constructor(app, o) {
@@ -67,6 +68,7 @@ export class Start {
       if (this.msg) st.text(this.msg, bx, by + r + 60, { size: 30, color: COL.purple, stroke: false, maxW: 700 });
       if (st.button('lang', lang.lang === 'ar' ? 'English' : 'عربي', 24, 24, 150, 60, { color: COL.pink, size: 30 })) { settings.lang = lang.lang === 'ar' ? 'en' : 'ar'; setLang(settings.lang); save(); }
       if (st.button('gear', '', W - 102, 18, 84, 76, { icon: 'gear', color: '#9ad7ff', hold: 1 })) app.openParent();
+      musicButton(app, W - 196, 18);
       if (st.useFocus && !st.focus) st.focus = 'start';
     } else if (this.step === 'code') {
       st.panel(cx - 330, 210, 660, 480);
